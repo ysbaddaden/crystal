@@ -88,6 +88,11 @@ class Socket
         end
       end
 
+      raise_connect_error(domain, service, exception) if exception
+    end
+
+    # :nodoc:
+    def self.raise_connect_error(domain, service, exception)
       case exception
       when Socket::ConnectError
         raise Socket::ConnectError.from_os_error("Error connecting to '#{domain}:#{service}'", exception.os_error)
@@ -240,6 +245,57 @@ class Socket
       io << type << ", "
       io << protocol
       io << ")"
+    end
+  end
+
+  # :nodoc:
+  struct Addrinfos
+    @domain : String
+    @service : Int32 | String
+    @addrinfos : Array(Addrinfo)
+
+    def initialize(@domain, service : Int | String, family, type, protocol, timeout)
+      @service = service.is_a?(Int) ? service.to_i32 : service
+      @addrinfos = Addrinfo.resolve(domain, service, family, type, protocol, timeout)
+    end
+
+    def try_each(&)
+      exception = nil
+
+      @addrinfos.each do |addrinfo|
+        value = yield addrinfo
+
+        if value.is_a?(Exception)
+          exception = value
+        else
+          return value
+        end
+      end
+
+      if exception
+        Addrinfo.raise_connect_error(@domain, @service, exception)
+      end
+    end
+
+    # Interleaves resolved addresses by family.
+    #
+    # The first address is the first address returned by the resolver, for
+    # example IPv6, then another family, for example IPv4, and so on.
+    def interleave! : Nil
+      return if @addrinfos.size < 2
+
+      first_family = @addrinfos.first.family
+      first_index = other_index = 0
+
+      @addrinfos.sort_by! do |addrinfo|
+        if addrinfo.family == first_family
+          first_index += 1
+          {first_index, 0}
+        else
+          other_index += 1
+          {other_index, 1}
+        end
+      end
     end
   end
 end

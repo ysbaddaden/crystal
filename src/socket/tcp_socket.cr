@@ -28,8 +28,12 @@ class TCPSocket < IPSocket
     # connection time to the remote server with `connect_timeout`. Both values
     # should be `Time::Span`.
     def initialize(host : String, port, dns_timeout : Time::Span? = nil, connect_timeout = nil, {% if compare_versions(Crystal::VERSION, "1.5.0") >= 0 %} @[Deprecated("Use Socket.set_blocking instead.")] {% end %} blocking = nil)
-      Addrinfo.tcp(host, port, timeout: dns_timeout) do |addrinfo|
+      addrinfos = Addrinfos.new(host, port, Family::UNSPEC, Type::STREAM, Protocol::TCP, dns_timeout)
+      addrinfos.interleave!
+
+      addrinfos.try_each do |addrinfo|
         super(af: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol, blocking: blocking)
+
         connect(addrinfo, timeout: connect_timeout) do |error|
           close
           error

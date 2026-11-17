@@ -129,8 +129,11 @@ class Socket < IO
   # sock = Socket.tcp(Socket::Family::INET)
   # sock.connect "crystal-lang.org", 80
   # ```
-  def connect(host : String, port : Int, connect_timeout = nil) : Nil
-    Addrinfo.resolve(host, port, @family, @type, @protocol) do |addrinfo|
+  def connect(host : String, port : Int, connect_timeout = nil, dns_timeout = nil) : Nil
+    addrinfos = Addrinfos.new(host, port, @family, @type, @protocol, dns_timeout)
+    addrinfos.interleave!
+
+    addrinfos.try_each do |addrinfo|
       connect(addrinfo, timeout: connect_timeout)
     end
   end
