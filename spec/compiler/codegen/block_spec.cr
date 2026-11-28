@@ -361,7 +361,7 @@ describe "Code gen: block" do
 
   it "break block with yielder inside while" do
     run(<<-CRYSTAL).to_i.should eq(6)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/int"
 
       a = 0
       10.times do

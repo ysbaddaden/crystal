@@ -23,7 +23,7 @@ describe "Semantic: NoReturn" do
 
   it "assumes if condition's type filters when else is no return" do
     assert_type(<<-CRYSTAL) { int32 }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/lib_c"
 
       class Foo
         def foo
@@ -40,7 +40,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if then (#314) (1)" do
     assert_type(<<-CRYSTAL) { union_of(int32, string) }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -63,7 +62,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if then (#314) (2)" do
     assert_type(<<-CRYSTAL) { int32 }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -85,7 +83,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if then (#314) (3)" do
     assert_type(<<-CRYSTAL) { nilable(string) }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -112,7 +109,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if then (#314) (4)" do
     assert_type(<<-CRYSTAL) { nil_type }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -138,7 +134,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if then (#314) (5)" do
     assert_error <<-CRYSTAL, "undefined method 'coco' for Nil"
-      require "primitives"
       require "compiler_spec_prelude"
 
       struct Foo
@@ -168,7 +163,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if else (#314) (1)" do
     assert_type(<<-CRYSTAL) { union_of(int32, string) }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -192,7 +186,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if else (#314) (2)" do
     assert_type(<<-CRYSTAL) { int32 }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -215,7 +208,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if else (#314) (3)" do
     assert_type(<<-CRYSTAL) { nilable(string) }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -243,7 +235,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if else (#314) (4)" do
     assert_type(<<-CRYSTAL) { nil_type }
-      require "primitives"
       require "compiler_spec_prelude"
 
       a = 1
@@ -270,7 +261,6 @@ describe "Semantic: NoReturn" do
 
   it "computes NoReturn in a lazy way inside if else (#314) (5)" do
     assert_error <<-CRYSTAL, "undefined method 'coco' for Nil"
-      require "primitives"
       require "compiler_spec_prelude"
 
       struct Foo
@@ -338,7 +328,7 @@ describe "Semantic: NoReturn" do
 
   it "types as NoReturn if typeof(exp)'s exp is NoReturn" do
     assert_type(<<-CRYSTAL) { no_return.metaclass }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/lib_c"
 
       typeof(LibC.exit(1).foo)
       CRYSTAL

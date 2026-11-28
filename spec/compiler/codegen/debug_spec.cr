@@ -108,7 +108,7 @@ describe "Code gen: debug" do
 
   it "correctly restores debug location after fun change (#4254)" do
     codegen(<<-CRYSTAL, debug: Crystal::Debug::All)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       class Foo
         def self.one
@@ -134,7 +134,7 @@ describe "Code gen: debug" do
 
   it "has correct debug location after constant initialization in call with block (#4719)" do
     codegen(<<-CRYSTAL, debug: Crystal::Debug::All)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       fun __crystal_malloc_atomic(size : UInt32) : Void*
         x = uninitialized Void*
@@ -222,7 +222,7 @@ describe "Code gen: debug" do
 
   it "emits global debug info once for constants read before assignment" do
     mod = codegen(<<-CRYSTAL, debug: Crystal::Debug::All)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       struct Bar
         def initialize(@x : Int32)
@@ -274,7 +274,7 @@ describe "Code gen: debug" do
 
   it "stores and restores debug location after jumping to main (#6920)" do
     codegen(<<-CRYSTAL, debug: Crystal::Debug::All)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       Module.method
 
@@ -325,7 +325,7 @@ describe "Code gen: debug" do
 
   it "doesn't fail on constant read calls (#11416)" do
     codegen(<<-CRYSTAL, debug: Crystal::Debug::All)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       class Foo
         def foo

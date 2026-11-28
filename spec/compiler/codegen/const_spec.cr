@@ -178,7 +178,7 @@ describe "Codegen: const" do
 
   it "allows implicit self in constant, called from another class (bug)" do
     run(<<-CRYSTAL).to_i.should eq(1)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       module Foo
         def self.foo
@@ -275,7 +275,7 @@ describe "Codegen: const" do
 
   it "doesn't crash if constant is used, but class is never instantiated (#1106)" do
     codegen(<<-CRYSTAL)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       class Foo
         BAR = 1 || 2

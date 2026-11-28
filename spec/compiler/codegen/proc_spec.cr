@@ -711,7 +711,7 @@ describe "Code gen: proc" do
 
   it "codegens proc to implicit self in constant (#647)" do
     run(<<-CRYSTAL).to_i.should eq(1)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/once"
 
       module Foo
         def self.blah

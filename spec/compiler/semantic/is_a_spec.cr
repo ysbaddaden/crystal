@@ -70,7 +70,7 @@ describe "Semantic: is_a?" do
 
   it "applies filter inside block" do
     assert_type(<<-CRYSTAL) { union_of(char, int32) }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/lib_c"
 
       def foo
         yield
@@ -96,7 +96,7 @@ describe "Semantic: is_a?" do
 
   it "applies negative condition filter if then is no return" do
     assert_type(<<-CRYSTAL, inject_primitives: true) { int32 }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/lib_c"
 
       def foo
         if 1 == 1

@@ -19,7 +19,7 @@ describe "Code gen: case" do
 
   it "codegens case that always returns" do
     run(<<-CRYSTAL).to_i.should eq(3)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/int"
 
       def foo
         if true
@@ -37,7 +37,7 @@ describe "Code gen: case" do
 
   it "codegens case when cond is a call" do
     run(<<-CRYSTAL).to_i.should eq(2)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/int"
 
       def foo
         1

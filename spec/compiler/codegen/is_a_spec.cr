@@ -284,7 +284,7 @@ describe "Codegen: is_a?" do
 
   it "codegens is_a? with a Const does comparison and gives true" do
     run(<<-CRYSTAL).to_b.should be_true
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/int"
       CONST = 1
       1.is_a?(CONST)
       CRYSTAL
@@ -292,7 +292,7 @@ describe "Codegen: is_a?" do
 
   it "codegens is_a? with a Const does comparison and gives false" do
     run(<<-CRYSTAL).to_b.should be_false
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/int"
       CONST = 1
       2.is_a?(CONST)
       CRYSTAL

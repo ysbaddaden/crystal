@@ -80,7 +80,7 @@ describe "Code gen: multi assign" do
 
   it "supports m to n assignment, with splat on left-hand side (1)" do
     run(<<-CRYSTAL).to_i.should eq(12345)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/tuple"
 
       a, *b, c = 1, 2, 3, 4, 5
       a &* 10000 &+ b[0] &* 1000 &+ b[1] &* 100 &+ b[2] &* 10 &+ c
@@ -89,7 +89,7 @@ describe "Code gen: multi assign" do
 
   it "supports m to n assignment, with splat on left-hand side (2)" do
     run(<<-CRYSTAL).to_i.should eq(12345)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/tuple"
 
       *a, b, c = 1, 2, 3, 4, 5
       a[0] &* 10000 &+ a[1] &* 1000 &+ a[2] &* 100 &+ b &* 10 &+ c
@@ -98,7 +98,7 @@ describe "Code gen: multi assign" do
 
   it "supports m to n assignment, with splat on left-hand side (3)" do
     run(<<-CRYSTAL).to_i.should eq(12345)
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/tuple"
 
       a, b, *c = 1, 2, 3, 4, 5
       a &* 10000 &+ b &* 1000 &+ c[0] &* 100 &+ c[1] &* 10 &+ c[2]
@@ -107,7 +107,7 @@ describe "Code gen: multi assign" do
 
   it "supports m to n assignment, splat is empty tuple (1)" do
     run(<<-CRYSTAL).to_b.should be_true
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/tuple"
 
       _, *x, _ = 1, 2
       x.is_a?(Tuple())
@@ -116,7 +116,7 @@ describe "Code gen: multi assign" do
 
   it "supports m to n assignment, splat is empty tuple (2)" do
     run(<<-CRYSTAL).to_b.should be_true
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/tuple"
 
       *x, _, _ = 1, 2
       x.is_a?(Tuple())
@@ -125,7 +125,7 @@ describe "Code gen: multi assign" do
 
   it "supports m to n assignment, splat is empty tuple (3)" do
     run(<<-CRYSTAL).to_b.should be_true
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/tuple"
 
       _, _, *x = 1, 2
       x.is_a?(Tuple())

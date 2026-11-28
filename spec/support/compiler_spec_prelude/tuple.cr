@@ -1,3 +1,5 @@
+require "./indexable"
+
 struct Tuple
   include Indexable(Union(*T))
 

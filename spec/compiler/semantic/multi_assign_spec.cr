@@ -128,7 +128,7 @@ describe "Semantic: multi assign" do
 
   it "can pass splat variable at top-level to macros (#11596)" do
     assert_type(<<-CRYSTAL) { tuple_of [int32, int32, int32] }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/tuple"
 
       macro foo(x)
         {{ x }}

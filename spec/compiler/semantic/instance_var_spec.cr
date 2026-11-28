@@ -567,7 +567,7 @@ describe "Semantic: instance var" do
 
   it "infers type from string interpolation" do
     assert_type(<<-CRYSTAL) { string }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/string"
 
       class Foo
         def initialize
@@ -685,7 +685,7 @@ describe "Semantic: instance var" do
 
   it "infers type from range literal" do
     assert_type(<<-CRYSTAL) { range_of(int32, char) }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/range"
 
       class Foo
         def initialize
@@ -988,7 +988,7 @@ describe "Semantic: instance var" do
 
   it "infers type from case" do
     assert_type(<<-CRYSTAL, inject_primitives: true) { union_of(char, bool) }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/int"
 
       class Foo
         def initialize
@@ -3059,7 +3059,7 @@ describe "Semantic: instance var" do
 
   it "infers from Pointer.malloc with two arguments" do
     assert_type(<<-CRYSTAL, inject_primitives: true) { pointer_of(uint8) }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/pointer"
 
       class Foo
         def initialize
@@ -3077,7 +3077,7 @@ describe "Semantic: instance var" do
 
   it "infers from Pointer.null" do
     assert_type(<<-CRYSTAL, inject_primitives: true) { pointer_of(int32) }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/pointer"
 
       class Foo
         def initialize
@@ -3111,7 +3111,7 @@ describe "Semantic: instance var" do
 
   it "infers from Pointer.null in generic type" do
     assert_type(<<-CRYSTAL, inject_primitives: true) { pointer_of(int32) }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/pointer"
 
       class Foo(T)
         def initialize
@@ -3129,7 +3129,7 @@ describe "Semantic: instance var" do
 
   it "infers from Pointer.malloc with two arguments in generic type" do
     assert_type(<<-CRYSTAL, inject_primitives: true) { pointer_of(uint8) }
-      require "compiler_spec_prelude"
+      require "compiler_spec_prelude/pointer"
 
       class Foo(T)
         def initialize
