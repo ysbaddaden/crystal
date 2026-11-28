@@ -45,7 +45,7 @@ describe "Code gen: cast" do
       a.as(Char)
       CRYSTAL
     result.status.exit_code.should eq(1)
-    result.output.should start_with("TypeCastError\n")
+    result.output.lines.first.should eq("TypeCastError")
     result.output.should contain("Cast from Int32 to Char failed")
   end
 

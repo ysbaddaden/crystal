@@ -1,3 +1,6 @@
+{% if flag?(:msvc) %}
+  @[Link("legacy_stdio_definitions")]
+{% end %}
 lib LibC
   {% if flag?(:bits64) %}
     alias SizeT = UInt64

@@ -376,6 +376,15 @@ def run(code, filename : String? = nil, inject_primitives = true, debug = Crysta
     with_linked_executable(code, prelude: "prelude", debug: debug, flags: flags, file: file) do |executable|
       SpecRunOutput.new(Process.capture(executable))
     end
+  elsif {{ flag?(:msvc) }} && code.includes?(%(require "compiler_spec_prelude"))
+    # MCJIT cannot resolve the C++ type_info vtable from the MSVC static runtime.
+    # The lightweight prelude emits a reference to it even if no exception is raised.
+    ast = Parser.parse(code).as(Expressions)
+    ast.expressions[-1] = Call.new("print_compiler_spec_result", ast.expressions.last)
+    code = %(require "compiler_spec_result"\n#{ast})
+    result = link_and_run(code, prelude: "compiler_spec_main", debug: debug, flags: flags, file: file)
+    fail "Linked compiler spec failed (#{result.status}): #{result.output}", file: file unless result.status.success?
+    SpecRunOutput.new(result.output)
   else
     program = new_program(flags)
     program.run(code, filename: filename, debug: debug)
