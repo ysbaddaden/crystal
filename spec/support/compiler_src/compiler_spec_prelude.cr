@@ -20,6 +20,6 @@ require "./compiler_spec_prelude/regex"
 require "./compiler_spec_prelude/static_array"
 require "./compiler_spec_prelude/string"
 require "./compiler_spec_prelude/tuple"
-{% if flag?(:msvc) %}
+{% if flag?(:win32) || flag?(:darwin) %}
   require "./compiler_spec_prelude/print_result"
 {% end %}
