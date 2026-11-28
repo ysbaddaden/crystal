@@ -16,7 +16,7 @@ describe "Codegen: special vars" do
     end
 
     it "codegens #{name} with nilable (1)" do
-      result = link_and_run(<<-CRYSTAL)
+      run(<<-CRYSTAL).to_string.should eq("ouch")
         require "compiler_spec_prelude"
 
         def foo
@@ -33,14 +33,12 @@ describe "Codegen: special vars" do
                    "ouch"
                  end
 
-        LibC.puts result
+        result
         CRYSTAL
-      result.status.success?.should be_true
-      result.output.should eq("ouch\n")
     end
 
     it "codegens #{name} with nilable (2)" do
-      result = link_and_run(<<-CRYSTAL)
+      run(<<-CRYSTAL).to_string.should eq("foo")
         require "compiler_spec_prelude"
 
         def foo
@@ -57,10 +55,8 @@ describe "Codegen: special vars" do
                    "ouch"
                  end
 
-        LibC.puts(result)
+        result
         CRYSTAL
-      result.status.success?.should be_true
-      result.output.should eq("foo\n")
     end
   end
 

@@ -2,7 +2,7 @@ require "../../spec_helper"
 
 describe "Code gen: alias" do
   it "invokes methods on empty array of recursive alias (1)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_i.should eq(0)
       require "compiler_spec_prelude"
 
       class Object
@@ -14,14 +14,12 @@ describe "Code gen: alias" do
       alias Alias = Array(Alias)
 
       a = [] of Alias
-      a.map(&.to_s).each { |s| LibC.puts(s) }
+      a.map(&.to_s).size
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("")
   end
 
   it "invokes methods on empty array of recursive alias (2)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_i.should eq(0)
       require "compiler_spec_prelude"
 
       class Object
@@ -33,14 +31,12 @@ describe "Code gen: alias" do
       alias Alias = Nil | Array(Alias)
 
       a = [] of Alias
-      a.map(&.to_s).each { |s| LibC.puts(s) }
+      a.map(&.to_s).size
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("")
   end
 
   it "invokes methods on empty array of recursive alias (3)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_i.should eq(0)
       require "compiler_spec_prelude"
 
       class Object
@@ -52,14 +48,12 @@ describe "Code gen: alias" do
       alias Alias = Nil | Array(Alias)
 
       a = [] of Alias
-      a.map(&.to_s).each { |s| LibC.puts(s) }
+      a.map(&.to_s).size
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("")
   end
 
   it "casts to recursive alias" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Bar(T)
@@ -69,7 +63,7 @@ describe "Code gen: alias" do
 
       a = 2.as(Foo)
       b = a.as(Int32)
-      LibC.exit(b)
+      b
       CRYSTAL
   end
 

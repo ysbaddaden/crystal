@@ -97,7 +97,7 @@ describe "Codegen: extern struct" do
   end
 
   it "sets callback on extern struct" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(42)
+    run(<<-CRYSTAL).to_i.should eq(42)
       require "compiler_spec_prelude"
 
       @[Extern]
@@ -115,12 +115,12 @@ describe "Codegen: extern struct" do
 
       foo = Foo.new
       foo.set
-      LibC.exit(foo.get)
+      foo.get
       CRYSTAL
   end
 
   it "sets callback on extern union" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(42)
+    run(<<-CRYSTAL).to_i.should eq(42)
       require "compiler_spec_prelude"
 
       @[Extern(union: true)]
@@ -139,7 +139,7 @@ describe "Codegen: extern struct" do
 
       foo = Foo.new
       foo.set
-      LibC.exit(foo.get)
+      foo.get
       CRYSTAL
   end
 

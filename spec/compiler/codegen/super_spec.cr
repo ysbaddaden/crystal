@@ -360,7 +360,7 @@ describe "Codegen: super" do
 
   it "calls super in metaclass (#1522)" do
     # The regression was a duplicate symbol across linked modules.
-    link_and_run(<<-CRYSTAL, prelude: "empty").status.exit_code.should eq(5)
+    link_and_run(<<-CRYSTAL).status.exit_code.should eq(5)
       lib LibC
         fun exit(status : Int32) : NoReturn
       end

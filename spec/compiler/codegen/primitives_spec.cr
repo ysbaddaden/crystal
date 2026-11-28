@@ -16,18 +16,18 @@ describe "Code gen: primitives" do
 
   it "codegens int128" do
     # Keep 128-bit operations on the linked path because of LLVM GenericValue limitations.
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
-      LibC.exit(1_i128.to_i == 1 ? 0 : 1)
+      1_i128.to_i == 1
       CRYSTAL
   end
 
   it "codegens uint128" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
-      LibC.exit(1_u128.to_i == 1 ? 0 : 1)
+      1_u128.to_i == 1
       CRYSTAL
   end
 

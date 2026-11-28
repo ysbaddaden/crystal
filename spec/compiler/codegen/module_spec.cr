@@ -258,7 +258,7 @@ describe "Code gen: module" do
   end
 
   it "invokes method on yielded module that has no instances (#1079)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(6)
+    run(<<-CRYSTAL).to_i.should eq(6)
       require "compiler_spec_prelude"
 
       module Mod
@@ -273,7 +273,7 @@ describe "Code gen: module" do
       end
 
       rs = foo { |x| x.coco }
-      LibC.exit(rs)
+      rs
       CRYSTAL
   end
 
@@ -533,7 +533,7 @@ describe "Code gen: module" do
   end
 
   it "casts to union of module that is included in other module (#3323)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(10)
+    run(<<-CRYSTAL).to_i.should eq(10)
       require "compiler_spec_prelude"
 
       module Moo
@@ -561,12 +561,12 @@ describe "Code gen: module" do
       end
 
       bar = Bar.new.as(Int32 | Moo)
-      LibC.exit(bar.as(Moo).moo)
+      bar.as(Moo).moo
       CRYSTAL
   end
 
   it "casts to union of generic module that is included in other module (#3323)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(10)
+    run(<<-CRYSTAL).to_i.should eq(10)
       require "compiler_spec_prelude"
 
       module Moo(T)
@@ -594,7 +594,7 @@ describe "Code gen: module" do
       end
 
       bar = Bar.new.as(Int32 | Moo(Char))
-      LibC.exit(bar.as(Moo(Char)).moo)
+      bar.as(Moo(Char)).moo
       CRYSTAL
   end
 

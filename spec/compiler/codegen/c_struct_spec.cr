@@ -344,7 +344,7 @@ describe "Code gen: struct" do
   end
 
   it "sets instance var to proc" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       lib LibFoo
@@ -363,7 +363,7 @@ describe "Code gen: struct" do
       foo.set(->(x : Int32) { x + 1 })
       y = foo.x.call(1)
 
-      LibC.exit(y)
+      y
       CRYSTAL
   end
 

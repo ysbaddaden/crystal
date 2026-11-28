@@ -920,7 +920,7 @@ describe "Code gen: macro" do
   end
 
   it "recalculates method when virtual metaclass type is added" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       class Global
@@ -968,7 +968,7 @@ describe "Code gen: macro" do
 
       run
       names = Global.x
-      LibC.exit(names.size == 2 && names[0] == "Test" && names[1] == "RunnableTest" ? 0 : 1)
+      names.size == 2 && names[0] == "Test" && names[1] == "RunnableTest"
       CRYSTAL
   end
 
@@ -1904,7 +1904,7 @@ describe "Code gen: macro" do
   end
 
   it "expands macro with op assign inside assign (#5568)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       macro expand
@@ -1917,7 +1917,7 @@ describe "Code gen: macro" do
 
       expand do
         x = foo[:foo] += 1
-        LibC.exit(x)
+        x
       end
       CRYSTAL
   end

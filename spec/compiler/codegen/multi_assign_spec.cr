@@ -23,7 +23,7 @@ describe "Code gen: multi assign" do
     end
 
     it "doesn't raise if value size in 1 to n assignment doesn't match target count" do
-      link_and_run(<<-CRYSTAL).status.exit_code.should eq(4)
+      run(<<-CRYSTAL).to_i.should eq(4)
         require "compiler_spec_prelude"
 
         result = begin
@@ -34,7 +34,7 @@ describe "Code gen: multi assign" do
           5
         end
 
-        LibC.exit(result)
+        result
         CRYSTAL
     end
   end
@@ -62,7 +62,7 @@ describe "Code gen: multi assign" do
     end
 
     it "raises if value size in 1 to n assignment doesn't match target count" do
-      link_and_run(<<-CRYSTAL, flags: %w(strict_multi_assign)).status.exit_code.should eq(5)
+      run(<<-CRYSTAL, flags: %w(strict_multi_assign)).to_i.should eq(5)
         require "compiler_spec_prelude"
 
         result = begin
@@ -73,7 +73,7 @@ describe "Code gen: multi assign" do
           5
         end
 
-        LibC.exit(result)
+        result
         CRYSTAL
     end
   end
@@ -187,47 +187,41 @@ describe "Code gen: multi assign" do
   end
 
   it "supports 1 to n assignment, raises if too short" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("Multiple assignment count mismatch")
       require "compiler_spec_prelude"
 
       begin
         a, *b, c = [1]
-        LibC.puts "false"
+        ""
       rescue ex : IndexError
-        LibC.puts ex.message || ""
+        ex.message || ""
       end
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq "Multiple assignment count mismatch\n"
   end
 
   it "supports 1 to n assignment, raises if out of bounds (1)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       begin
         *a, b, c = [1]
-        LibC.puts "false"
+        false
       rescue ex : IndexError
-        LibC.puts "true"
+        true
       end
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq "true\n"
   end
 
   it "supports 1 to n assignment, raises if out of bounds (2)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       begin
         a, b, *c = [1]
-        LibC.puts "false"
+        false
       rescue ex : IndexError
-        LibC.puts "true"
+        true
       end
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq "true\n"
   end
 end

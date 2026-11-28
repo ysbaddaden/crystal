@@ -135,7 +135,7 @@ describe "Code gen: union type" do
   end
 
   it "assigns union to larger union" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       a = 1
@@ -144,12 +144,12 @@ describe "Code gen: union type" do
       b = 'd'
       a = b
       value = pointerof(a).value
-      LibC.exit(value.is_a?(Char) && value == 'd' ? 0 : 1)
+      value.is_a?(Char) && value == 'd'
       CRYSTAL
   end
 
   it "assigns union to larger union when source is nilable 1" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       a = 1
@@ -158,19 +158,19 @@ describe "Code gen: union type" do
       b = reference
       a = b
       value = pointerof(a).value
-      LibC.exit(value.is_a?(Reference) && value.object_id == reference.object_id ? 0 : 1)
+      value.is_a?(Reference) && value.object_id == reference.object_id
       CRYSTAL
   end
 
   it "assigns union to larger union when source is nilable 2" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       a = 1
       b = Reference.new
       b = nil
       a = b
-      LibC.exit(pointerof(a).value.is_a?(Nil) ? 0 : 1)
+      pointerof(a).value.is_a?(Nil)
       CRYSTAL
   end
 

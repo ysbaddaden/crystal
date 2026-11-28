@@ -262,7 +262,7 @@ describe "Code gen: virtual type" do
   end
 
   it "initializes ivars to nil even if object never instantiated" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL)
       class Object
         def to_s
           {{ @type.name }}
@@ -300,6 +300,7 @@ describe "Code gen: virtual type" do
 
       f = Foo.new || Bar.new
       f.foo
+      nil
       CRYSTAL
   end
 
@@ -660,7 +661,7 @@ describe "Code gen: virtual type" do
   end
 
   it "codegens new for virtual class with one type" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(0)
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       abstract class Foo
@@ -674,12 +675,12 @@ describe "Code gen: virtual type" do
 
       p = Pointer(Foo.class).malloc(1_u64)
       p.value = Bar
-      LibC.exit(p.value.new.foo == 123 ? 0 : 1)
+      p.value.new.foo == 123
       CRYSTAL
   end
 
   it "codegens new for virtual class with two types" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(0)
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       abstract class Foo
@@ -700,12 +701,12 @@ describe "Code gen: virtual type" do
       p = Pointer(Foo.class).malloc(1_u64)
       p.value = Bar
       p.value = Baz
-      LibC.exit(p.value.new.foo == 456 ? 0 : 1)
+      p.value.new.foo == 456
       CRYSTAL
   end
 
   it "codegens new for new on virtual abstract class (#3835)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("Can't instantiate abstract class Foo")
       require "compiler_spec_prelude"
 
       abstract class Foo
@@ -724,10 +725,8 @@ describe "Code gen: virtual type" do
                  ex.message || ""
                end
 
-      LibC.puts(result)
+      result
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("Can't instantiate abstract class Foo\n")
   end
 
   it "casts metaclass union type to virtual metaclass type (#6298)" do

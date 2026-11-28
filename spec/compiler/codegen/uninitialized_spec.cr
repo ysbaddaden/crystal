@@ -72,7 +72,7 @@ describe "Code gen: uninitialized" do
   end
 
   it "works inside while/begin/rescue (bug inside #759)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
 
       a = 3
@@ -85,7 +85,7 @@ describe "Code gen: uninitialized" do
         end
       end
 
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 

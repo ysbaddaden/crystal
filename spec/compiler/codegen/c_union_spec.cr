@@ -201,7 +201,7 @@ describe "Code gen: c union" do
   end
 
   it "moves unions around correctly (#12550)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(0)
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       lib Lib
@@ -222,7 +222,7 @@ describe "Code gen: c union" do
         a
       end
 
-      LibC.exit(foo.padding.sum == #{(1..6).sum} ? 0 : 1)
+      foo.padding.sum == #{(1..6).sum}
       CRYSTAL
   end
 end

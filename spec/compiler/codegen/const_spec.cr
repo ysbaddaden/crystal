@@ -82,11 +82,11 @@ describe "Codegen: const" do
   end
 
   it "invokes block in const" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(0)
+    run(<<-CRYSTAL).to_i.should eq(0)
       require "compiler_spec_prelude"
 
       CONST = ["1"].map { |value| value == "1" ? 0 : 1 }
-      LibC.exit(CONST[0])
+      CONST[0]
       CRYSTAL
   end
 
@@ -162,7 +162,7 @@ describe "Codegen: const" do
   end
 
   it "initialize const that might raise an exception" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(0)
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       CONST = (raise "OH NO" if 1 == 2)
@@ -172,7 +172,7 @@ describe "Codegen: const" do
       rescue
       end
 
-      LibC.exit(doit.nil? ? 0 : 1)
+      doit.nil?
       CRYSTAL
   end
 
@@ -290,7 +290,7 @@ describe "Codegen: const" do
   end
 
   it "uses const before declaring it (hoisting)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
 
       x = CONST
@@ -303,12 +303,12 @@ describe "Codegen: const" do
         a &+ b
       end
 
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "uses const before declaring it in another module" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
 
       def foo
@@ -327,7 +327,7 @@ describe "Codegen: const" do
 
       CONST = foo
 
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
@@ -353,17 +353,17 @@ describe "Codegen: const" do
   end
 
   it "gets pointerof constant" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(10)
+    run(<<-CRYSTAL).to_i.should eq(10)
       require "compiler_spec_prelude"
 
       z = pointerof(FOO).value
       FOO = 10
-      LibC.exit(z)
+      z
       CRYSTAL
   end
 
   it "gets pointerof complex constant" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(10)
+    run(<<-CRYSTAL).to_i.should eq(10)
       require "compiler_spec_prelude"
 
       z = pointerof(FOO).value
@@ -371,12 +371,12 @@ describe "Codegen: const" do
         a = 10
         a
       end
-      LibC.exit(z)
+      z
       CRYSTAL
   end
 
   it "gets pointerof constant inside class" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(42)
+    run(<<-CRYSTAL).to_i.should eq(42)
       require "compiler_spec_prelude"
 
       class Foo
@@ -393,7 +393,7 @@ describe "Codegen: const" do
         end
       end
 
-      LibC.exit(Foo.new.z)
+      Foo.new.z
       CRYSTAL
   end
 
@@ -507,7 +507,7 @@ describe "Codegen: const" do
   end
 
   it "runs const side effects (#8862)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(6)
+    run(<<-CRYSTAL).to_i.should eq(6)
       require "compiler_spec_prelude"
 
       class Foo
@@ -529,7 +529,7 @@ describe "Codegen: const" do
         1 &+ 2
       end
 
-      LibC.exit(a &+ Foo.x)
+      a &+ Foo.x
       CRYSTAL
   end
 

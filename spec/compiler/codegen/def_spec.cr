@@ -55,7 +55,7 @@ describe "Code gen: def" do
   end
 
   it "unifies all calls to same def" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       def raise(msg)
@@ -82,7 +82,7 @@ describe "Code gen: def" do
 
       hash = Hash2.new
       hash[1] = 2
-      LibC.exit(hash[1])
+      hash[1]
       CRYSTAL
   end
 

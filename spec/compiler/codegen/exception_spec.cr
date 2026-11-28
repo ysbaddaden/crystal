@@ -2,7 +2,7 @@ require "../../spec_helper"
 
 describe "Code gen: exception" do
   it "codegens rescue specific leaf exception" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Foo < Exception
@@ -23,7 +23,7 @@ describe "Code gen: exception" do
         bar(ex)
       end
 
-      LibC.exit(result)
+      result
       CRYSTAL
   end
 
@@ -44,7 +44,7 @@ describe "Code gen: exception" do
   end
 
   it "does ensure after rescue which returns (#171)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Global
@@ -69,7 +69,7 @@ describe "Code gen: exception" do
 
       foo
 
-      LibC.exit(Global.x)
+      Global.x
       CRYSTAL
   end
 
@@ -88,7 +88,7 @@ describe "Code gen: exception" do
   end
 
   it "executes rescue if something is raised conditionally" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(8)
+    run(<<-CRYSTAL).to_i.should eq(8)
       require "compiler_spec_prelude"
       y = 1
       x = 1
@@ -99,12 +99,12 @@ describe "Code gen: exception" do
           rescue
             y = 4
           end
-      LibC.exit(x + y)
+      x + y
       CRYSTAL
   end
 
   it "executes rescue if something is raised unconditionally" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(6)
+    run(<<-CRYSTAL).to_i.should eq(6)
       require "compiler_spec_prelude"
 
       y = 1
@@ -115,7 +115,7 @@ describe "Code gen: exception" do
           rescue
             y = 3
           end
-      LibC.exit(x + y)
+      x + y
       CRYSTAL
   end
 
@@ -133,7 +133,7 @@ describe "Code gen: exception" do
   end
 
   it "can result into union (2)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       y = begin
@@ -141,12 +141,12 @@ describe "Code gen: exception" do
           rescue
             2.1
           end
-      LibC.exit(y.to_i)
+      y.to_i
       CRYSTAL
   end
 
   it "handles nested exceptions" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
       a = 0
       b = begin
@@ -160,7 +160,7 @@ describe "Code gen: exception" do
             2
           end
 
-      LibC.exit(a + b)
+      a + b
       CRYSTAL
   end
 
@@ -197,7 +197,7 @@ describe "Code gen: exception" do
   end
 
   it "executes ensure when exception is raised (1)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       a = 0
@@ -209,12 +209,12 @@ describe "Code gen: exception" do
           ensure
             a = 2
           end
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
   it "executes ensure when exception is raised (2)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
       a = 0
       b = begin
@@ -225,12 +225,12 @@ describe "Code gen: exception" do
           ensure
             a = 2
           end
-      LibC.exit(b)
+      b
       CRYSTAL
   end
 
   it "executes ensure when exception is unhandled (1)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -248,12 +248,12 @@ describe "Code gen: exception" do
           rescue
             4
           end
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
   it "executes ensure when exception is unhandled (2)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(4)
+    run(<<-CRYSTAL).to_i.should eq(4)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -271,12 +271,12 @@ describe "Code gen: exception" do
           rescue
             4
           end
-      LibC.exit(b)
+      b
       CRYSTAL
   end
 
   it "ensure without rescue" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       a = 0
@@ -289,7 +289,7 @@ describe "Code gen: exception" do
       rescue
       end
 
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
@@ -355,7 +355,7 @@ describe "Code gen: exception" do
   end
 
   it "rescues with type" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -369,12 +369,12 @@ describe "Code gen: exception" do
             2
           end
 
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
   it "rescues with types defaults to generic rescue" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -390,12 +390,12 @@ describe "Code gen: exception" do
             3
           end
 
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
   it "handles exception in outer block (1)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -413,12 +413,12 @@ describe "Code gen: exception" do
             2
           end
 
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "handles exception in outer block (2)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(0)
+    run(<<-CRYSTAL).to_i.should eq(0)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -436,12 +436,12 @@ describe "Code gen: exception" do
             2
           end
 
-      LibC.exit(p)
+      p
       CRYSTAL
   end
 
   it "handles subclass" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -454,12 +454,12 @@ describe "Code gen: exception" do
       rescue Ex1
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "handle multiple exception types (1)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -471,12 +471,12 @@ describe "Code gen: exception" do
       rescue Ex1 | Ex2
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "handle multiple exception types (2)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -488,12 +488,12 @@ describe "Code gen: exception" do
       rescue Ex1 | Ex2
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "receives exception object" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("Ex1")
       require "compiler_spec_prelude"
 
       class Ex1 < Exception
@@ -506,10 +506,8 @@ describe "Code gen: exception" do
         x = ex.class.name
       end
 
-      LibC.puts(x)
+      x
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("Ex1\n")
   end
 
   it "executes else if no exception is raised (1)" do
@@ -543,7 +541,7 @@ describe "Code gen: exception" do
   end
 
   it "doesn't execute else if exception is raised (1)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -556,12 +554,12 @@ describe "Code gen: exception" do
           else
             x = 3
           end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "doesn't execute else if exception is raised (2)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -574,12 +572,12 @@ describe "Code gen: exception" do
           else
             x = 3
           end
-      LibC.exit(y)
+      y
       CRYSTAL
   end
 
   it "doesn't execute else if exception is raised conditionally (1)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -592,12 +590,12 @@ describe "Code gen: exception" do
           else
             x = 3
           end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "doesn't execute else if exception is raised conditionally (2)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Ex1 < Exception; end
@@ -610,12 +608,12 @@ describe "Code gen: exception" do
           else
             x = 3
           end
-      LibC.exit(y)
+      y
       CRYSTAL
   end
 
   it "handle exception raised by proc literal" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       x = 0
@@ -625,7 +623,7 @@ describe "Code gen: exception" do
       rescue
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
@@ -657,7 +655,7 @@ describe "Code gen: exception" do
   end
 
   it "captures exception thrown from proc" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       def foo
@@ -670,24 +668,20 @@ describe "Code gen: exception" do
       rescue
         a = 2
       end
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
   it "uses exception after rescue" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("OH NO")
       require "compiler_spec_prelude"
 
       begin
         raise "OH NO"
       rescue ex
       end
-      if ex && (message = ex.message)
-        LibC.printf("%s", message)
-      end
+      ex ? (ex.message || "") : ""
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("OH NO")
   end
 
   it "doesn't codegen duplicated ensure if unreachable (#709)" do
@@ -713,7 +707,7 @@ describe "Code gen: exception" do
   end
 
   it "executes ensure when raising inside rescue" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       a = 1
@@ -729,7 +723,7 @@ describe "Code gen: exception" do
       rescue
       end
 
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
@@ -814,7 +808,7 @@ describe "Code gen: exception" do
   end
 
   it "executes ensure of break inside while inside rescue" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(123)
+    run(<<-CRYSTAL).to_i.should eq(123)
       require "compiler_spec_prelude"
 
       a = 0
@@ -827,7 +821,7 @@ describe "Code gen: exception" do
           a = 123
         end
       end
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
@@ -868,7 +862,7 @@ describe "Code gen: exception" do
   end
 
   it "executes return inside rescue, executing ensure" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Global
@@ -897,7 +891,7 @@ describe "Code gen: exception" do
 
       foo
 
-      LibC.exit(Global.x)
+      Global.x
       CRYSTAL
   end
 
@@ -1095,7 +1089,7 @@ describe "Code gen: exception" do
   end
 
   it "propagates raise status (#2074)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(3)
+    run(<<-CRYSTAL).to_i.should eq(3)
       require "compiler_spec_prelude"
 
       class Foo
@@ -1134,12 +1128,12 @@ describe "Code gen: exception" do
       rescue ex
         a = 3
       end
-      LibC.exit(a)
+      a
       CRYSTAL
   end
 
   it "doesn't crash on #1988" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(42)
+    run(<<-CRYSTAL).to_i.should eq(42)
       require "compiler_spec_prelude"
 
       begin
@@ -1152,12 +1146,12 @@ describe "Code gen: exception" do
            else
              21
            end
-      LibC.exit(rs)
+      rs
       CRYSTAL
   end
 
   it "runs #2441" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("foo")
       require "compiler_spec_prelude"
 
       while true
@@ -1168,16 +1162,12 @@ describe "Code gen: exception" do
         end
       end
 
-      if ex
-        LibC.puts(ex.message || "")
-      end
+      ex ? (ex.message || "") : ""
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("foo\n")
   end
 
   it "can rescue TypeCastError (#2607)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(42)
+    run(<<-CRYSTAL).to_i.should eq(42)
       require "compiler_spec_prelude"
 
       rs = begin
@@ -1188,12 +1178,12 @@ describe "Code gen: exception" do
            rescue e : Exception
              43
            end
-      LibC.exit(rs)
+      rs
       CRYSTAL
   end
 
   it "can use argument in rescue (#2844)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("foo")
       require "compiler_spec_prelude"
 
       def foo(exe)
@@ -1206,14 +1196,12 @@ describe "Code gen: exception" do
 
       ex = Exception.new("foo")
       ex = foo(ex)
-      LibC.puts(ex.message || "")
+      ex.message || ""
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("foo\n")
   end
 
   it "can use argument in rescue, with a different type (1) (#2844)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("foo")
       require "compiler_spec_prelude"
 
       def foo(exe)
@@ -1226,14 +1214,12 @@ describe "Code gen: exception" do
       end
 
       ex = foo(1).as(Exception)
-      LibC.puts(ex.message || "")
+      ex.message || ""
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("foo\n")
   end
 
   it "can use argument in rescue, with a different type (2) (#2844)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(10)
+    run(<<-CRYSTAL).to_i.should eq(10)
       require "compiler_spec_prelude"
 
       def foo(exe)
@@ -1245,14 +1231,12 @@ describe "Code gen: exception" do
         end
       end
 
-      LibC.exit foo(10).as(Int32)
+      foo(10).as(Int32)
       CRYSTAL
   end
 
   it "runs NoReturn ensure (#3082)" do
-    result = link_and_run(<<-CRYSTAL)
-      require "compiler_spec_prelude"
-
+    result = link_and_run(<<-CRYSTAL, prelude: "compiler_spec_main")
       begin
         LibC.printf "1"
         raise "OH NO"
@@ -1271,7 +1255,7 @@ describe "Code gen: exception" do
   end
 
   it "catches exception thrown by as inside method (#4030)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("good")
       require "compiler_spec_prelude"
 
       def foo
@@ -1285,14 +1269,12 @@ describe "Code gen: exception" do
           rescue ex : TypeCastError
             "good"
           end
-      LibC.puts(x)
+      x
       CRYSTAL
-    result.status.exit_code.should eq(0)
-    result.output.should eq("good\n")
   end
 
   it "types parenthesized expression (#5511)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("foo")
       require "compiler_spec_prelude"
 
       x = begin
@@ -1300,14 +1282,12 @@ describe "Code gen: exception" do
           rescue ex
             ex.message
           end
-      LibC.puts(x || "")
+      x || ""
       CRYSTAL
-    result.status.exit_code.should eq(0)
-    result.output.should eq("foo\n")
   end
 
   it "codegens return from rescue with value" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(5)
+    run(<<-CRYSTAL).to_i.should eq(5)
       require "compiler_spec_prelude"
 
       def foo
@@ -1318,7 +1298,7 @@ describe "Code gen: exception" do
         end
       end
 
-      LibC.exit(foo)
+      foo
       CRYSTAL
   end
 
@@ -1341,7 +1321,7 @@ describe "Code gen: exception" do
   end
 
   it "handles rescuing module type" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       module Foo; end
@@ -1356,12 +1336,12 @@ describe "Code gen: exception" do
       rescue Foo
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "handles rescuing union between module type and class type" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       module Foo; end
@@ -1379,12 +1359,12 @@ describe "Code gen: exception" do
       rescue Foo | BaseError
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "handles rescuing union between module types" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       module Foo; end
@@ -1404,12 +1384,12 @@ describe "Code gen: exception" do
       rescue Foo | Bar
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "does not rescue just any module" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       module Foo; end
@@ -1429,12 +1409,12 @@ describe "Code gen: exception" do
       rescue ex
         x = 2
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "rescues a valid union" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       module Foo; end
@@ -1450,12 +1430,12 @@ describe "Code gen: exception" do
       rescue Union(Foo, Bar)
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "rescues a valid nested union" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       module Foo; end
@@ -1472,12 +1452,12 @@ describe "Code gen: exception" do
       rescue Union(Baz, Union(Foo, Bar))
         x = 1
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 
   it "does not rescue just any union" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       module Foo; end
@@ -1496,7 +1476,7 @@ describe "Code gen: exception" do
       rescue
         x = 2
       end
-      LibC.exit(x)
+      x
       CRYSTAL
   end
 end

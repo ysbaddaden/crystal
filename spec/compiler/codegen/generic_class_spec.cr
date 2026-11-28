@@ -256,7 +256,7 @@ describe "Code gen: generic class type" do
   end
 
   it "uses big integer as generic type argument (#2353)" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       MIN_RANGE = -2374623294237463578
@@ -268,7 +268,7 @@ describe "Code gen: generic class type" do
         end
       end
 
-      LibC.exit(Hello(MAX_RANGE).t == 2374623294237463578 ? 0 : 1)
+      Hello(MAX_RANGE).t == 2374623294237463578
       CRYSTAL
   end
 
@@ -354,7 +354,7 @@ describe "Code gen: generic class type" do
   end
 
   it "recomputes two calls that look the same due to generic type being instantiated (#7728)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("hello")
       require "compiler_spec_prelude"
 
       abstract class Base
@@ -376,10 +376,8 @@ describe "Code gen: generic class type" do
 
       foo(Gen.new(1) || Gen.new(1.5))
       foo(Gen.new(true) || Gen.new(1_u8))
-      LibC.puts(foo(Gen.new("hello") || Gen.new('z')).as(String).to_unsafe)
+      foo(Gen.new("hello") || Gen.new('z')).as(String)
       CRYSTAL
-    result.status.exit_code.should eq(0)
-    result.output.should eq("hello\n")
   end
 
   it "doesn't consider abstract types for including types (#7200)" do
@@ -541,7 +539,7 @@ describe "Code gen: generic class type" do
   end
 
   it "codegens compile-time interpreted generic int128" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(4)
+    run(<<-CRYSTAL).to_i.should eq(4)
       require "compiler_spec_prelude"
 
       CONST = 1_i128 + 2_i128
@@ -557,7 +555,7 @@ describe "Code gen: generic class type" do
       class Bar < Foo(CONST)
       end
 
-      LibC.exit(Bar.new.t_incr.to_i32)
+      Bar.new.t_incr.to_i32
       CRYSTAL
   end
 end

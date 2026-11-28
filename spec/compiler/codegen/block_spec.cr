@@ -436,12 +436,12 @@ describe "Code gen: block" do
   end
 
   it "break from block with value" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(20)
+    run(<<-CRYSTAL).to_i.should eq(20)
       require "primitives"
       require "compiler_spec_prelude"
 
       result = 10.times { break 20 }
-      LibC.exit(result || 0)
+      result || 0
       CRYSTAL
   end
 
@@ -1606,7 +1606,7 @@ describe "Code gen: block" do
   end
 
   it "codegens proc forwarding from an unused yielded block value (#17125)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       private struct Foo
@@ -1629,7 +1629,7 @@ describe "Code gen: block" do
         bar(&foo.proc)
       end
 
-      LibC.exit(1)
+      1
       CRYSTAL
   end
 

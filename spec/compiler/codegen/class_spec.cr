@@ -864,7 +864,7 @@ describe "Code gen: class" do
   end
 
   it "works with array in variable initializer in non-generic type (#855)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(6)
+    run(<<-CRYSTAL).to_i.should eq(6)
       require "compiler_spec_prelude"
 
       class Foo
@@ -875,12 +875,12 @@ describe "Code gen: class" do
         end
       end
 
-      LibC.exit(Foo.new.sum)
+      Foo.new.sum
       CRYSTAL
   end
 
   it "works with array in variable initializer in generic type (#855)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(6)
+    run(<<-CRYSTAL).to_i.should eq(6)
       require "compiler_spec_prelude"
 
       class Foo(T)
@@ -891,7 +891,7 @@ describe "Code gen: class" do
         end
       end
 
-      LibC.exit(Foo(Int32).new.sum)
+      Foo(Int32).new.sum
       CRYSTAL
   end
 
@@ -939,6 +939,7 @@ describe "Code gen: class" do
   end
 
   it "can use a Main class (#1628)" do
+    # The generated Main and main object names collided on case-insensitive filesystems.
     link_and_run(<<-CRYSTAL).status.success?.should be_true
       class Main
         def self.foo

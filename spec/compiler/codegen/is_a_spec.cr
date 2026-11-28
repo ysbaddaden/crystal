@@ -785,7 +785,7 @@ describe "Codegen: is_a?" do
   end
 
   it "visits 1.to_s twice, may trigger enclosing_call (#4364)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(0)
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       # This test observes the conversion result through its type.
@@ -796,7 +796,7 @@ describe "Codegen: is_a?" do
       end
 
       B = String
-      LibC.exit(1.to_s.is_a?(B) ? 0 : 1)
+      1.to_s.is_a?(B)
       CRYSTAL
   end
 

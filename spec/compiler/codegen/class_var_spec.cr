@@ -301,7 +301,7 @@ describe "Codegen: class var" do
   end
 
   it "initializes class var the moment it reaches it" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       class State
@@ -329,7 +329,7 @@ describe "Codegen: class var" do
       State.value = 99
       first = Foo.x
       second = Foo.x
-      LibC.exit(first == 42 && second == 42 ? 0 : 1)
+      first == 42 && second == 42
       CRYSTAL
   end
 
@@ -517,6 +517,7 @@ describe "Codegen: class var" do
   end
 
   it "doesn't crash with pointerof from another module" do
+    # The regression involved class-variable storage across codegen modules.
     link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
       require "compiler_spec_prelude"
 
@@ -576,7 +577,7 @@ describe "Codegen: class var" do
   end
 
   it "doesn't error if class var shares name with const (#7865)" do
-    result = link_and_run(<<-CRYSTAL)
+    run(<<-CRYSTAL).to_string.should eq("asdfgh")
       require "compiler_spec_prelude"
 
       class Pattern
@@ -584,10 +585,8 @@ describe "Codegen: class var" do
         A = @@A == "asdf" ? "asdfgh" : "unexpected"
       end
 
-      LibC.puts(Pattern::A)
+      Pattern::A
       CRYSTAL
-    result.status.success?.should be_true
-    result.output.should eq("asdfgh\n")
   end
 
   it "catch infinite loop in class var initializer" do
@@ -619,7 +618,7 @@ describe "Codegen: class var" do
   end
 
   it "runs class var side effects (#8862)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(6)
+    run(<<-CRYSTAL).to_i.should eq(6)
       require "compiler_spec_prelude"
 
       class Foo
@@ -647,7 +646,7 @@ describe "Codegen: class var" do
         end
       end
 
-      LibC.exit(a &+ Foo.x)
+      a &+ Foo.x
       CRYSTAL
   end
 end

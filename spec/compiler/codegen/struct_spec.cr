@@ -478,7 +478,7 @@ describe "Code gen: struct" do
   end
 
   it "codegens virtual struct metaclass (#2551) (4)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(42)
+    run(<<-CRYSTAL).to_i.should eq(42)
       require "compiler_spec_prelude"
 
       abstract struct Foo
@@ -501,7 +501,7 @@ describe "Code gen: struct" do
       struct Baz < Foo
       end
 
-      LibC.exit((Bar || Baz).new.x)
+      (Bar || Baz).new.x
       CRYSTAL
   end
 
@@ -608,7 +608,7 @@ describe "Code gen: struct" do
   end
 
   it "can cast virtual struct to specific struct" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
        require "compiler_spec_prelude"
 
        abstract struct Foo
@@ -627,7 +627,7 @@ describe "Code gen: struct" do
        end
 
        x = Bar.new || Baz.new
-       LibC.exit(x.as(Bar).foo)
+       x.as(Bar).foo
        CRYSTAL
   end
 

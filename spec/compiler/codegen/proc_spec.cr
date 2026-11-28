@@ -51,7 +51,7 @@ describe "Code gen: proc" do
   end
 
   it "call proc pointer of instance method that raises" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       class Foo
@@ -64,7 +64,7 @@ describe "Code gen: proc" do
       f = ->foo.coco
       result = f.call rescue 1
 
-      LibC.exit(result)
+      result
       CRYSTAL
   end
 
@@ -175,7 +175,7 @@ describe "Code gen: proc" do
   end
 
   it "allows passing proc type to C automatically" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_b.should be_true
       require "compiler_spec_prelude"
 
       lib LibC
@@ -188,7 +188,7 @@ describe "Code gen: proc" do
         b = b.as(Int32*).value
         a > b ? 1 : (a < b ? -1 : 0)
       })
-      LibC.exit(ary[0] == 1 ? 0 : 1)
+      ary[0] == 1
       CRYSTAL
   end
 
@@ -770,7 +770,7 @@ describe "Code gen: proc" do
   end
 
   it "uses alias of proc with virtual type (#1347)" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       class Class1
@@ -814,7 +814,7 @@ describe "Code gen: proc" do
 
       Foo.call
 
-      LibC.exit(Global.x)
+      Global.x
       CRYSTAL
   end
 
@@ -963,14 +963,14 @@ describe "Code gen: proc" do
   end
 
   it "calls function pointer" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(2)
+    run(<<-CRYSTAL).to_i.should eq(2)
       require "compiler_spec_prelude"
 
       fun foo(f : Int32 -> Int32) : Int32
         f.call(1)
       end
 
-      LibC.exit(foo(->(x : Int32) { x &+ 1 }))
+      foo(->(x : Int32) { x &+ 1 })
       CRYSTAL
   end
 
@@ -1044,7 +1044,7 @@ describe "Code gen: proc" do
   end
 
   it "raises if returning closure from top-level fun (#14691)" do
-    link_and_run(<<-CRYSTAL).status.success?.should be_true
+    run(<<-CRYSTAL).to_i.should eq(0)
       require "compiler_spec_prelude"
 
       @[Raises]
@@ -1062,11 +1062,11 @@ describe "Code gen: proc" do
 
       case result
       when true
-        LibC.exit(0)
+        0
       when false
-        LibC.exit(1)
+        1
       else
-        LibC.exit(2)
+        2
       end
       CRYSTAL
   end

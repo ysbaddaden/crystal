@@ -343,11 +343,7 @@ describe "Code gen: debug" do
   end
 
   it "doesn't fail on splat expansions inside array-like literals" do
-    link_and_run(<<-CRYSTAL, debug: Crystal::Debug::All).status.exit_code.should eq(123)
-      lib LibC
-        fun exit(status : Int32) : NoReturn
-      end
-
+    run(<<-CRYSTAL, debug: Crystal::Debug::All, filename: "foo.cr").to_i.should eq(123)
       class Foo
         def each
           yield 1
@@ -370,7 +366,7 @@ describe "Code gen: debug" do
 
       x = Foo.new
       y = Bar{*x}
-      LibC.exit(y.bar)
+      y.bar
       CRYSTAL
   end
 

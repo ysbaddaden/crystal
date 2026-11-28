@@ -250,11 +250,11 @@ describe "Code gen: pointer" do
   end
 
   it "gets pointer to constant" do
-    link_and_run(<<-CRYSTAL).status.exit_code.should eq(1)
+    run(<<-CRYSTAL).to_i.should eq(1)
       require "compiler_spec_prelude"
 
       FOO = 1
-      LibC.exit(pointerof(FOO).value)
+      pointerof(FOO).value
       CRYSTAL
   end
 
