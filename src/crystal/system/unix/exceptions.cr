@@ -144,10 +144,9 @@ end
     __crystal_continue_unwind
   end
 {% elsif flag?(:win32) && flag?(:gnu) %}
-  lib LibC
-    alias EXCEPTION_DISPOSITION = Int
-    alias DISPATCHER_CONTEXT = Void
-  end
+  require "c/basetsd"
+  require "c/win_def"
+  require "c/winnt"
 
   lib LibUnwind
     alias PersonalityFn = Int32, Action, UInt64, Exception*, Void* -> ReasonCode
