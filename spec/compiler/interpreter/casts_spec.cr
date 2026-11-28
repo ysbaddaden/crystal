@@ -108,7 +108,9 @@ describe Crystal::Repl::Interpreter do
     end
 
     it "upcasts between tuple types, respects alignment (#14036)" do
-      interpret(<<-CRYSTAL, prelude: "prelude").should eq("123")
+      interpret(<<-CRYSTAL).should eq(123)
+        #{CAST_FAILURE_HOOK}
+
         a = {100, 20, 3}.as({Int32 | Int64, Int32, Int32})
         a[0].as(Int32) + a[1] + a[2]
       CRYSTAL
@@ -311,7 +313,9 @@ describe Crystal::Repl::Interpreter do
     end
 
     it "puts virtual metaclass into union (#12162)" do
-      interpret(<<-CRYSTAL, prelude: "prelude").should eq(%("ActionA"))
+      interpret(<<-CRYSTAL).should eq("ActionA")
+        #{def_class_name}
+
         class Action
         end
 
@@ -323,7 +327,7 @@ describe Crystal::Repl::Interpreter do
 
         x = ActionA || ActionB
         y = x || Nil
-        y.to_s
+        y.name
         CRYSTAL
     end
 
