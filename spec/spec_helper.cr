@@ -3,7 +3,7 @@
 Crystal::Config.path = "#{__DIR__}/../src"
 
 # Compiler inputs can explicitly load the minimal core types in compiler_spec_prelude.
-COMPILER_SPEC_SUPPORT_PATH = "#{__DIR__}/support"
+COMPILER_SPEC_SRC_PATH = "#{__DIR__}/support/compiler_src"
 
 require "spec"
 
@@ -263,7 +263,7 @@ end
 
 private def new_program(flags = nil)
   program = Program.new
-  program.crystal_path.entries << COMPILER_SPEC_SUPPORT_PATH
+  program.crystal_path.entries << COMPILER_SPEC_SRC_PATH
   program.color = false
   if flags
     program.user_flags.concat(flags)
@@ -320,7 +320,7 @@ end
 private class SpecCompiler < Compiler
   private def new_program(sources)
     program = super
-    program.crystal_path.entries << COMPILER_SPEC_SUPPORT_PATH
+    program.crystal_path.entries << COMPILER_SPEC_SRC_PATH
     program
   end
 end
@@ -355,16 +355,12 @@ private def with_linked_executable(code, *, prelude, debug, flags, file, &)
 end
 
 def run(code, filename : String? = nil, inject_primitives = true, debug = Crystal::Debug::None, flags = nil, *, file = __FILE__) : LLVM::GenericValue | SpecRunOutput
-  if inject_primitives
-    code = %(require "primitives"\n#{code})
-  end
-
-  # Code that requires the prelude doesn't run in LLVM's MCJIT
-  # because of missing linked functions (which are available
-  # in the current executable!), so instead we compile
-  # the program and run it, printing the last
-  # expression and using that to compare the result.
   if code.includes?(%(require "prelude"))
+    # Code that requires the prelude doesn't run in LLVM's MCJIT
+    # because of missing linked functions (which are available
+    # in the current executable!), so instead we compile
+    # the program and run it, printing the last
+    # expression and using that to compare the result.
     ast = Parser.parse(code).as(Expressions)
     last = ast.expressions.last
     assign = Assign.new(Var.new("__tempvar"), last)
@@ -378,14 +374,16 @@ def run(code, filename : String? = nil, inject_primitives = true, debug = Crysta
     end
   elsif {{ flag?(:msvc) }} && code.includes?(%(require "compiler_spec_prelude"))
     # MCJIT cannot resolve the C++ type_info vtable from the MSVC static runtime.
-    # The lightweight prelude emits a reference to it even if no exception is raised.
     ast = Parser.parse(code).as(Expressions)
     ast.expressions[-1] = Call.new("print_compiler_spec_result", ast.expressions.last)
-    code = %(require "compiler_spec_result"\n#{ast})
-    result = link_and_run(code, prelude: "compiler_spec_main", debug: debug, flags: flags, file: file)
+
+    result = link_and_run(ast.to_s, prelude: "compiler_spec_prelude/main", debug: debug, flags: flags, file: file)
     fail "Linked compiler spec failed (#{result.status}): #{result.output}", file: file unless result.status.success?
     SpecRunOutput.new(result.output)
   else
+    if inject_primitives
+      code = %(require "primitives"\n#{code})
+    end
     program = new_program(flags)
     program.run(code, filename: filename, debug: debug)
   end

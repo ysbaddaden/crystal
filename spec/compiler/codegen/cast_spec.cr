@@ -40,13 +40,12 @@ describe "Code gen: cast" do
   end
 
   it "casts from union to single type raises TypeCastError" do
-    result = link_and_run(<<-CRYSTAL, prelude: "compiler_spec_main")
+    result = link_and_run(<<-CRYSTAL, prelude: "compiler_spec_prelude/main")
       a = 1 || 'a'
       a.as(Char)
       CRYSTAL
     result.status.exit_code.should eq(1)
-    result.output.lines.first.should eq("TypeCastError")
-    result.output.should contain("Cast from Int32 to Char failed")
+    result.output.should contain("TypeCastError: Cast from Int32 to Char failed")
   end
 
   it "casts from union to another union" do

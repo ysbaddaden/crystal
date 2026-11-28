@@ -27,7 +27,9 @@ describe "Codegen: thread local" do
 
   it "works with class variable in main thread" do
     # Exercise TLS in a native executable.
-    link_and_run(<<-CRYSTAL, prelude: "compiler_spec_main").status.exit_code.should eq(123)
+    link_and_run(<<-CRYSTAL).status.exit_code.should eq(123)
+    require "compiler_spec_prelude"
+
     class Foo
       @[ThreadLocal]
       @@a = 123

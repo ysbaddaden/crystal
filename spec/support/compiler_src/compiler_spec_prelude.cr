@@ -1,6 +1,4 @@
 require "primitives"
-require "./compiler_spec_prelude/raise"
-
 require "./compiler_spec_prelude/array"
 require "./compiler_spec_prelude/bool"
 require "./compiler_spec_prelude/class"
@@ -16,12 +14,12 @@ require "./compiler_spec_prelude/object"
 require "./compiler_spec_prelude/once"
 require "./compiler_spec_prelude/pointer"
 require "./compiler_spec_prelude/proc"
+require "./compiler_spec_prelude/raise"
 require "./compiler_spec_prelude/range"
 require "./compiler_spec_prelude/regex"
 require "./compiler_spec_prelude/static_array"
 require "./compiler_spec_prelude/string"
 require "./compiler_spec_prelude/tuple"
-
 {% if flag?(:msvc) %}
   require "./compiler_spec_prelude/print_result"
 {% end %}

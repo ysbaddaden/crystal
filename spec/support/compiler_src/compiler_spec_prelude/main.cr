@@ -13,7 +13,6 @@ fun main(argc : Int32, argv : UInt8**) : Int32
   LibCrystalMain.__crystal_main(argc, argv)
   0
 rescue ex
-  LibC.puts ex.class.name
-  LibC.puts ex.message || ""
+  LibC.printf "%s: %s", ex.class.name, ex.message || ""
   1
 end

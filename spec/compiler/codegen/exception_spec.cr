@@ -1236,7 +1236,7 @@ describe "Code gen: exception" do
   end
 
   it "runs NoReturn ensure (#3082)" do
-    result = link_and_run(<<-CRYSTAL, prelude: "compiler_spec_main")
+    result = link_and_run(<<-CRYSTAL, prelude: "compiler_spec_prelude/main")
       begin
         LibC.printf "1"
         raise "OH NO"
