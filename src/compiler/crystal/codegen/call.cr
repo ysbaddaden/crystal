@@ -474,7 +474,9 @@ class Crystal::CodeGenVisitor
   # WARNING: this method doesn't respect the call boundary, for example it inlines
   # instance variables by-reference, not by-value.
   def try_inline_call(node, target_def, body, self_type, call_args)
-    return false if target_def.is_a?(External)
+    # External variable accessors are primitives even though their targets
+    # are External. They emit loads and stores instead of calls.
+    return false if target_def.is_a?(External) && !body.is_a?(Primitive)
 
     case body
     when Nop, NilLiteral, BoolLiteral, CharLiteral, StringLiteral, NumberLiteral, SymbolLiteral
