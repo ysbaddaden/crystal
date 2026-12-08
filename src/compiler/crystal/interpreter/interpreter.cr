@@ -566,7 +566,7 @@ class Crystal::Repl::Interpreter
       raise "OH NO, size to clear DEF is: #{ %size_to_clear }"
     end
 
-    stack.clear(%size_to_clear)
+    stack_clear(%size_to_clear)
 
     %caller = last_call_frame
     %caller.value.ip = ip
@@ -1057,8 +1057,8 @@ class Crystal::Repl::Interpreter
   end
 
   private macro stack_clear(size)
-    # TODO: clearing the stack after every step is very slow!
-    stack.clear({{size}})
+    %clear_size = {{size}}
+    stack.clear(%clear_size) unless %clear_size == 0
   end
 
   def aligned_sizeof_type(type : Type) : Int32
