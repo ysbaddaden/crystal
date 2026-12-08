@@ -49,7 +49,10 @@ class Crystal::Repl::Interpreter
     # To solve this, we have an optional `overflow_offset` that
     # we put on a frame to indicate that the caller frame must
     # add to get the correct backtrace location.
-    overflow_offset : Int32
+    overflow_offset : Int32 do
+    setter ip
+    setter stack
+  end
 
   getter context : Context
 
@@ -528,6 +531,18 @@ class Crystal::Repl::Interpreter
   # passes some data to these functions, for example the stack pointer, etc.,
   # not sure.
 
+  # The pointer is only valid until the call stack changes size.
+  @[AlwaysInline]
+  private def last_call_frame : CallFrame*
+    raise IndexError.new if @call_stack.empty?
+    @call_stack.to_unsafe + (@call_stack.size - 1)
+  end
+
+  @[AlwaysInline]
+  private def pop_call_frame : Nil
+    @call_stack.pop { raise IndexError.new }
+  end
+
   private macro call(compiled_def,
                      block_caller_frame_index = -1,
                      overflow_offset = 0)
@@ -553,10 +568,9 @@ class Crystal::Repl::Interpreter
 
     stack.clear(%size_to_clear)
 
-    @call_stack[-1] = @call_stack.last.copy_with(
-      ip: ip,
-      stack: %stack_before_call_args,
-    )
+    %caller = last_call_frame
+    %caller.value.ip = ip
+    %caller.value.stack = %stack_before_call_args
 
     %call_frame = CallFrame.new(
       compiled_def: {{compiled_def}},
@@ -588,12 +602,11 @@ class Crystal::Repl::Interpreter
     # At this point the stack has the yield expressions, so after the call
     # we must go back to before the yield expressions
     %stack_before_call_args = stack - {{compiled_block}}.args_bytesize
-    @call_stack[-1] = @call_stack.last.copy_with(
-      ip: ip,
-      stack: %stack_before_call_args,
-    )
+    %caller = last_call_frame
+    %caller.value.ip = ip
+    %caller.value.stack = %stack_before_call_args
 
-    %block_caller_frame_index = @call_stack.last.block_caller_frame_index
+    %block_caller_frame_index = %caller.value.block_caller_frame_index
 
     copied_call_frame = @call_stack[%block_caller_frame_index].copy_with(
       compiled_block: {{compiled_block}},
@@ -661,9 +674,9 @@ class Crystal::Repl::Interpreter
   private macro leave(size)
     # Remember the point the stack reached
     %old_stack = stack
-    %previous_call_frame = @call_stack.pop
+    pop_call_frame
 
-    leave_after_pop_call_frame(%old_stack, %previous_call_frame, {{size}})
+    leave_after_pop_call_frame(%old_stack, {{size}})
   end
 
   private macro leave_def(size)
@@ -695,7 +708,7 @@ class Crystal::Repl::Interpreter
     end
   end
 
-  private macro leave_after_pop_call_frame(old_stack, previous_call_frame, size)
+  private macro leave_after_pop_call_frame(old_stack, size)
     if @call_stack.size == @call_stack_leave_index
       return_value = Pointer(Void).malloc({{size}}).as(UInt8*)
       return_value.copy_from(stack_bottom_after_local_vars, {{size}})
@@ -703,14 +716,13 @@ class Crystal::Repl::Interpreter
       break
     else
       %old_stack = {{old_stack}}
-      %previous_call_frame = {{previous_call_frame}}
-      %call_frame = @call_stack.last
+      %call_frame = last_call_frame
 
       # Restore ip, instructions and stack bottom
-      instructions = %call_frame.instructions
-      ip = %call_frame.ip
-      stack_bottom = %call_frame.stack_bottom
-      stack = %call_frame.stack
+      instructions = %call_frame.value.instructions
+      ip = %call_frame.value.ip
+      stack_bottom = %call_frame.value.stack_bottom
+      stack = %call_frame.value.stack
 
       # Ccopy the return value
       stack_move_from(%old_stack - {{size}}, {{size}})
@@ -819,13 +831,13 @@ class Crystal::Repl::Interpreter
       break if %found_handler
 
       %old_stack = stack
-      %previous_call_frame = @call_stack.pop
+      pop_call_frame
 
       if @call_stack.size == @call_stack_leave_index
         raise EscapingException.new(self, %exception)
       end
 
-      leave_after_pop_call_frame(%old_stack, %previous_call_frame, 0)
+      leave_after_pop_call_frame(%old_stack, 0)
     end
   end
 
@@ -865,15 +877,15 @@ class Crystal::Repl::Interpreter
       break if %found_handler
 
       %old_stack = stack
-      %previous_call_frame = @call_stack.pop
+      pop_call_frame
 
       if @call_stack.size == %throw_value.target_frame_index
         %old_stack.copy_from(%throw_value.pointer, %throw_value.size)
         %old_stack += %throw_value.size
-        leave_after_pop_call_frame(%old_stack, %previous_call_frame, %throw_value.size)
+        leave_after_pop_call_frame(%old_stack, %throw_value.size)
         break
       else
-        leave_after_pop_call_frame(%old_stack, %previous_call_frame, 0)
+        leave_after_pop_call_frame(%old_stack, 0)
       end
     end
   end
