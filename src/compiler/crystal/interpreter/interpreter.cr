@@ -724,18 +724,8 @@ class Crystal::Repl::Interpreter
       stack_bottom = %call_frame.value.stack_bottom
       stack = %call_frame.value.stack
 
-      # Specialize common return sizes so LLVM can inline the copies.
       %size = {{size}}
-      case %size
-      when 0
-        # The caller's stack is already restored.
-      {% for bytes in [1, 4, 8] %}
-      when {{bytes}}
-        stack_move_from(%old_stack - {{bytes}}, {{bytes}})
-      {% end %}
-      else
-        stack_move_from(%old_stack - %size, %size)
-      end
+      stack_move_from(%old_stack - %size, %size) unless %size == 0
 
       # TODO: clean up stack
     end
@@ -1040,20 +1030,42 @@ class Crystal::Repl::Interpreter
     (stack - {{size}}).copy_to({{pointer}}, {{size}})
   end
 
-  private macro stack_move_to(pointer, size)
+  # Specialize scalar copies so LLVM can inline the copy and stack clearing.
+  private macro stack_move_to(pointer, size, specialize = true)
     %size = {{size}}
-    %aligned_size = align(%size)
-    (stack - %aligned_size).copy_to({{pointer}}, %size)
-    stack_shrink_by(%aligned_size)
+    {% if specialize && !size.is_a?(NumberLiteral) %}
+      case %size
+      {% for bytes in [1, 2, 4, 8] %}
+      when {{bytes}}
+        stack_move_to({{pointer}}, {{bytes}})
+      {% end %}
+      else
+        stack_move_to({{pointer}}, %size, specialize: false)
+      end
+    {% else %}
+      %aligned_size = align(%size)
+      (stack - %aligned_size).copy_to({{pointer}}, %size)
+      stack_shrink_by(%aligned_size)
+    {% end %}
   end
 
-  private macro stack_move_from(pointer, size)
+  private macro stack_move_from(pointer, size, specialize = true)
     %size = {{size}}
-    %aligned_size = align(%size)
-
-    stack.copy_from({{pointer}}, %size)
-    stack += %size
-    stack_grow_by(%aligned_size - %size)
+    {% if specialize && !size.is_a?(NumberLiteral) %}
+      case %size
+      {% for bytes in [1, 2, 4, 8] %}
+      when {{bytes}}
+        stack_move_from({{pointer}}, {{bytes}})
+      {% end %}
+      else
+        stack_move_from({{pointer}}, %size, specialize: false)
+      end
+    {% else %}
+      %aligned_size = align(%size)
+      stack.copy_from({{pointer}}, %size)
+      stack += %size
+      stack_grow_by(%aligned_size - %size)
+    {% end %}
   end
 
   private macro stack_grow_by(size)
