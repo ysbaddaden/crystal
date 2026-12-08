@@ -155,9 +155,11 @@ module Compress::Zip::FileInfo
   end
 
   private def to_dos
-    date = ((@time.year - 1980) << 9) |
-           (@time.month << 5) |
-           @time.day
+    year, month, day = @time.date
+
+    date = ((year - 1980) << 9) |
+           (month << 5) |
+           day
 
     time = (@time.hour << 11) |
            (@time.minute << 5) |
