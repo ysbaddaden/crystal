@@ -1436,12 +1436,7 @@ require "./repl"
           if pointer.null?
             false
           else
-            type_id = pointer.as(Int32*).value
-            type = type_from_type_id(type_id)
-
-            filter_type = type_from_type_id(filter_type_id)
-
-            !!type.filter_by(filter_type)
+            @context.type_matches?(pointer.as(Int32*).value, filter_type_id)
           end
         end,
         disassemble: {
@@ -1454,14 +1449,13 @@ require "./repl"
         push:       true,
         code:       begin
           type = type_from_type_id(metaclass_id)
-          filter_type = type_from_type_id(filter_type_id)
           if type.is_a?(VirtualMetaclassType)
             # This can happen when using `typeof`.
             # In this case we only match a `Foo+.class` to `Foo.class`,
             # never to subtypes of `Foo.class`.
-            type.devirtualize == filter_type
+            type.devirtualize == type_from_type_id(filter_type_id)
           else
-            !!type.filter_by(filter_type)
+            @context.type_matches?(metaclass_id, filter_type_id)
           end
         end,
         disassemble: {
@@ -1473,12 +1467,9 @@ require "./repl"
         push:       true,
         code:       begin
           type_id = (stack - union_size).as(Int32*).value
-          type = type_from_type_id(type_id)
           stack_shrink_by(union_size)
 
-          filter_type = type_from_type_id(filter_type_id)
-
-          !!type.filter_by(filter_type)
+          @context.type_matches?(type_id, filter_type_id)
         end,
         disassemble: {
           filter_type_id: context.type_from_id(filter_type_id),

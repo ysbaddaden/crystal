@@ -32,6 +32,8 @@ class Crystal::Repl::Context
   # Cache of multidispatch expansions.
   getter multidispatchs : Hash(MultidispatchKey, Def)
 
+  @type_match_cache = {} of Tuple(Int32, Int32) => Bool
+
   # The single closure function that we use for all function pointers (procs)
   # passed to C. This closure function knows all the information about
   # the callback being passed, and is able to run the code associated to it.
@@ -430,6 +432,18 @@ class Crystal::Repl::Context
 
   def type_from_id(id : Int32) : Type
     @id_to_type[id]
+  end
+
+  def clear_type_match_cache : Nil
+    @type_match_cache.clear
+  end
+
+  def type_matches?(type_id : Int32, filter_type_id : Int32) : Bool
+    return true if type_id == filter_type_id
+
+    @type_match_cache.put_if_absent({type_id, filter_type_id}) do
+      !!type_from_id(type_id).filter_by(type_from_id(filter_type_id))
+    end
   end
 
   getter? loader : Loader?

@@ -176,6 +176,8 @@ class Crystal::Repl::Interpreter
   # compiles the given code to bytecode, then interprets it by assuming the local variables
   # are defined in `meta_vars`.
   def interpret(node : ASTNode, meta_vars : MetaVars, scope : Type? = nil, in_pry : Bool = false) : Value
+    # Semantic analysis preceding this run can extend the type hierarchy.
+    @context.clear_type_match_cache
     compiled_def = @compiled_def
 
     # Declare or migrate local variables
