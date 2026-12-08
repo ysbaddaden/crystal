@@ -255,6 +255,7 @@ struct Pointer(T)
   # copy_from/move_from/copy_to/move_to reverse self and caller,
   # and so if either self or the arguments are unions a dispatch
   # will happen and unions will disappear.
+  @[AlwaysInline]
   protected def copy_from_impl(source : Pointer(T), count : Int)
     raise ArgumentError.new("Negative count") if count < 0
 
@@ -624,6 +625,7 @@ struct Pointer(T)
   # ptr.clear(3)
   # ptr.to_slice(6) # => Slice[0, 0, 0, 13, 14, 15]
   # ```
+  @[AlwaysInline]
   def clear(count = 1)
     Intrinsics.memset(self.as(Void*), 0_u8, bytesize(count), false)
   end

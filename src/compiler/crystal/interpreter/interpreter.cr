@@ -1070,6 +1070,7 @@ class Crystal::Repl::Interpreter
     8
   end
 
+  @[AlwaysInline]
   private def align(value : Int32)
     @context.align(value)
   end

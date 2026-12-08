@@ -498,8 +498,10 @@ class Crystal::Repl::Context
     loader.find_symbol(name)
   end
 
+  @[AlwaysInline]
   def align(size : Int32) : Int32
-    rem = size.remainder(8)
+    # A divisor of 8 cannot trigger either of the checks in Int#remainder.
+    rem = size.unsafe_mod(8)
     if rem == 0
       size
     else
