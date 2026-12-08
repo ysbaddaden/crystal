@@ -2192,13 +2192,32 @@ class String
   # :nodoc:
   def calc_excess_left
     if single_byte_optimizable?
-      excess_left = 0
+      start = to_unsafe
+      ptr = start
+
+      if bytesize >= 2 * sizeof(UInt64)
+        # Align the pointer before loading words. The byte loop below handles
+        # mixed whitespace and any bytes left at the end of the string.
+        while ptr.address & (sizeof(UInt64) - 1) != 0
+          return (ptr - start).to_i32! unless ptr.value.unsafe_chr.ascii_whitespace?
+          ptr += 1_i64
+        end
+
+        words = ptr.as(UInt64*)
+        remaining = (bytesize - (ptr - start).to_i32!) // sizeof(UInt64)
+        while remaining > 0 && words.value == 0x2020202020202020_u64
+          words += 1_i64
+          remaining &-= 1
+        end
+        ptr = words.as(UInt8*)
+      end
+
       # All strings end with '\0', and it's not a whitespace
       # so it's safe to access past 1 byte beyond the string data
-      while to_unsafe[excess_left].unsafe_chr.ascii_whitespace?
-        excess_left += 1
+      while ptr.value.unsafe_chr.ascii_whitespace?
+        ptr += 1_i64
       end
-      excess_left
+      (ptr - start).to_i32!
     else
       calc_excess_left &.whitespace?
     end

@@ -908,6 +908,7 @@ describe "String" do
     it { "\n".strip.should eq("") }
     it { "\n\t  ".strip.should eq("") }
     it { "\u00A0".strip.should eq("") }
+    it { (" " * 33 + "\0 ").strip.should eq("\0") }
 
     it(tags: %w[slow]) { (" " * 167772160).strip.should eq("") }
 
