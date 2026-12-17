@@ -22,15 +22,43 @@ class TCPSocket < IPSocket
   {% end %}
 
   {% begin %}
+    # Legacy constructor for `super()` and deprecated `initialize()` calls.
+    # Must be declared before the .new constructor with fast_fallback argument.
+    protected def initialize(host : String, port, dns_timeout : Time::Span? = nil, connect_timeout = nil, {% if compare_versions(Crystal::VERSION, "1.5.0") == 0 %} @[Deprecated("Use Socket.set_blocking instead.")] {% end %} blocking = nil)
+      addrinfos = Addrinfos.new(host, port, Family::UNSPEC, Type::STREAM, Protocol::TCP, dns_timeout)
+      addrinfos.interleave!
+      initialize(addrinfos, connect_timeout, blocking)
+    end
+
     # Creates a new TCP connection to a remote TCP server.
     #
     # You may limit the DNS resolution time with `dns_timeout` and limit the
     # connection time to the remote server with `connect_timeout`. Both values
     # should be `Time::Span`.
-    def initialize(host : String, port, dns_timeout : Time::Span? = nil, connect_timeout = nil, {% if compare_versions(Crystal::VERSION, "1.5.0") >= 0 %} @[Deprecated("Use Socket.set_blocking instead.")] {% end %} blocking = nil)
+    #
+    # You may enable or disable concurrent connections from
+    # [RFC 8305](https://tools.ietf.org/html/rfc5849) Happy Eyeballs v2 for this
+    # TCP connection. See `Socket.tcp_fast_fallback` for  details.
+    def self.new(host : String, port, dns_timeout : Time::Span? = nil, connect_timeout = nil, {% if compare_versions(Crystal::VERSION, "1.5.0") == 0 %} @[Deprecated("Use Socket.set_blocking instead.")] {% end %} blocking = nil, fast_fallback = Socket.tcp_fast_fallback)
       addrinfos = Addrinfos.new(host, port, Family::UNSPEC, Type::STREAM, Protocol::TCP, dns_timeout)
       addrinfos.interleave!
 
+      event_loop = Crystal::EventLoop.current
+      connect_timeout = connect_timeout.seconds if connect_timeout.is_a?(Number)
+
+      if event_loop.responds_to?(:tcp_connect_fast_fallback) && fast_fallback && addrinfos.size > 1 && (connect_timeout.nil? || connect_timeout > Socket::TCP_FAST_FALLBACK_DELAY)
+        case result = event_loop.tcp_connect_fast_fallback(addrinfos, connect_timeout, blocking)
+        in TCPSocket
+          result
+        in IO::Error
+          raise result
+        end
+      else
+        new(addrinfos, connect_timeout, blocking)
+      end
+    end
+
+    private def initialize(addrinfos : Addrinfos, connect_timeout, blocking)
       addrinfos.try_each do |addrinfo|
         super(af: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol, blocking: blocking)
 
@@ -48,7 +76,8 @@ class TCPSocket < IPSocket
     initialize(host, port, dns_timeout.seconds, connect_timeout, blocking: blocking)
   end
 
-  protected def initialize(family : Family, type : Type, protocol : Protocol = Protocol::IP)
+  # :nodoc:
+  def initialize(family : Family, type : Type, protocol : Protocol = Protocol::IP)
     super family, type, protocol
   end
 

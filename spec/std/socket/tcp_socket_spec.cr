@@ -169,6 +169,58 @@ describe TCPSocket, tags: "network" do
         end
       end
     end
+
+    describe "fast fallback" do
+      it "connects to the first available address" do
+        TCPServer.open("localhost", 0) do |server|
+          client = TCPSocket.new("localhost", server.local_address.port, connect_timeout: 5.seconds, fast_fallback: true)
+          accepted = server.accept
+
+          client.closed?.should be_false
+          client.remote_address.should eq(server.local_address)
+        ensure
+          accepted.try &.close
+          client.try &.close
+        end
+      end
+
+      it "falls back to the other address family when the first connection is refused" do
+        pending! "IPv6 is unavailable" unless SocketSpecHelper.supports_ipv6?
+
+        # Listen only on the second family, leaving the first address's port closed.
+        addresses = Socket::Addrinfo.tcp("localhost", 0)
+        first_family = addresses.first.family
+        fallback = addresses.find { |address| address.family != first_family }
+        pending! "localhost does not resolve to both IPv4 and IPv6" unless fallback
+
+        TCPServer.open(fallback.ip_address.address, 0) do |server|
+          client = TCPSocket.new("localhost", server.local_address.port, connect_timeout: 5.seconds, fast_fallback: true)
+          accepted = server.accept
+
+          client.family.should eq(fallback.family)
+          client.remote_address.should eq(server.local_address)
+
+          client.write_byte(42)
+          client.flush
+          accepted.read_timeout = 5.seconds
+          accepted.read_byte.should eq(42)
+        ensure
+          accepted.try &.close
+          client.try &.close
+        end
+      end
+
+      {% unless flag?(:dragonfly) %}
+        # FIXME: this spec regularly hang in a vagrant/libvirt VM
+        it "raises when all connections are refused" do
+          port = TCPServer.open("localhost", 0, &.local_address.port)
+
+          expect_raises(Socket::ConnectError) do
+            TCPSocket.new("localhost", port, connect_timeout: 5.seconds, fast_fallback: true)
+          end
+        end
+      {% end %}
+    end
   end
 
   {% if flag?(:dragonfly) %}

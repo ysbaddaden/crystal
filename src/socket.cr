@@ -6,6 +6,21 @@ class Socket < IO
   include Crystal::System::Socket
 
   # :nodoc:
+  TCP_FAST_FALLBACK_DELAY = 250.milliseconds
+
+  # Enable or disable concurrent connections from
+  # [RFC 8305](https://tools.ietf.org/html/rfc5849) Happy Eyeballs v2 globally.
+  #
+  # When enabled, TCP connections try to connect currently to the next address
+  # every 250ms until a connection succeeds, or all fail.
+  #
+  # IPv6 and IPv4 addresses are always interleaved, regardless of this setting.
+  #
+  # NOTE: Only implemented on Unix targets with the epoll or kqueue event-loop for
+  # now.
+  class_property tcp_fast_fallback : Bool = false
+
+  # :nodoc:
   SOMAXCONN = 128
 
   @volatile_fd : Atomic(Handle)
