@@ -27,16 +27,23 @@ class TCPSocket < IPSocket
     # You may limit the DNS resolution time with `dns_timeout` and limit the
     # connection time to the remote server with `connect_timeout`. Both values
     # should be `Time::Span`.
-    def initialize(host : String, port, dns_timeout : Time::Span? = nil, connect_timeout = nil, {% if compare_versions(Crystal::VERSION, "1.5.0") >= 0 %} @[Deprecated("Use Socket.set_blocking instead.")] {% end %} blocking = nil)
+    def initialize(host : String, port, dns_timeout : Time::Span? = nil, connect_timeout = nil, {% if compare_versions(Crystal::VERSION, "1.5.0") == 0 %} @[Deprecated("Use Socket.set_blocking instead.")] {% end %} blocking = nil, fast_fallback = Socket.tcp_fast_fallback)
       addrinfos = Addrinfos.new(host, port, Family::UNSPEC, Type::STREAM, Protocol::TCP, dns_timeout)
       addrinfos.interleave!
 
-      addrinfos.try_each do |addrinfo|
-        super(af: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol, blocking: blocking)
+      event_loop = Crystal::EventLoop.current
 
-        connect(addrinfo, timeout: connect_timeout) do |error|
-          close
-          error
+      if event_loop.responds_to?(:tcp_connect_fast_fallback) && fast_fallback && addrinfos.size > 1 && (connect_timeout.nil? || connect_timeout <= Socket::TCP_FAST_FALLBACK_DELAY)
+        fd, blocking = event_loop.tcp_connect_fast_fallback(addrinfos, connect_timeout, blocking)
+        super(handle: fd, family: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol, blocking: blocking)
+      else
+        addrinfos.try_each do |addrinfo|
+          super(af: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol, blocking: blocking)
+
+          connect(addrinfo, timeout: connect_timeout) do |error|
+            close
+            error
+          end
         end
       end
     end

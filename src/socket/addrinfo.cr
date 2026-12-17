@@ -259,6 +259,14 @@ class Socket
       @addrinfos = Addrinfo.resolve(domain, service, family, type, protocol, timeout)
     end
 
+    def size
+      @addrinfos.size
+    end
+
+    def []?(index)
+      @addrinfos[index]?
+    end
+
     def try_each(&)
       exception = nil
 

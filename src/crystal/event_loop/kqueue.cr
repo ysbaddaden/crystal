@@ -105,7 +105,7 @@ class Crystal::EventLoop::Kqueue < Crystal::EventLoop::Polling
   end
 
   @[NoInline]
-  protected def system_add(io) : RegisteredEvents
+  protected def system_add(io, oneshot = false) : RegisteredEvents
     Crystal.trace :evloop, "kevent", op: "add", fd: io.fd, io: io.as(Void*), type: io.class.name
 
     # register both read and write events
@@ -114,6 +114,8 @@ class Crystal::EventLoop::Kqueue < Crystal::EventLoop::Polling
 
     {LibC::EVFILT_READ, LibC::EVFILT_WRITE}.each_with_index do |filter, i|
       kevent = changes.to_unsafe + i
+      flags = LibC::EV_ADD | LibC::EV_CLEAR | LibC::EV_RECEIPT
+      flags |= LibC::EV_ONESHOT if oneshot
       System::Kqueue.set(kevent, io.fd, filter, LibC::EV_ADD | LibC::EV_CLEAR | LibC::EV_RECEIPT, udata: io.as(Void*))
     end
 

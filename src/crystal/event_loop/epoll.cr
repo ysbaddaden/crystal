@@ -49,7 +49,7 @@ class Crystal::EventLoop::Epoll < Crystal::EventLoop::Polling
         Crystal.trace :evloop, "timer"
         timer_triggered = true
       else
-        process_io(epoll_event) { |fiber| yield fiber }
+        process_object(epoll_event) { |fiber| yield fiber }
       end
     end
 
@@ -57,15 +57,20 @@ class Crystal::EventLoop::Epoll < Crystal::EventLoop::Polling
     process_timers(timer_triggered) { |fiber| yield fiber }
   end
 
-  private def process_io(epoll_event : LibC::EpollEvent*, &) : Nil
-    io = Pointer(Void).new(epoll_event.value.data.u64).as(IO)
-
-    Polling.devirtualize(io) do
-      process_io_impl(io, epoll_event.value.events) { |fiber| yield fiber }
+  private def process_object(epoll_event : LibC::EpollEvent*, &) : Nil
+    case object = Pointer(Void).new(epoll_event.value.data.u64).as(IO | TcpConnectAttempt)
+    when IO
+      Polling.devirtualize(object) do
+        process_io(object, epoll_event.value.events) { |fiber| yield fiber }
+      end
+    when TcpConnectAttempt
+      if fiber = object.try_cancel?
+        yield fiber
+      end
     end
   end
 
-  private def process_io_impl(io, events, &)
+  private def process_io(io, events, &)
     Crystal.trace :evloop, "event", fd: io.fd, io: io.as(Void*), type: io.class.name, events: events
 
     io.__poll_descriptor do |pd|
@@ -92,9 +97,10 @@ class Crystal::EventLoop::Epoll < Crystal::EventLoop::Polling
     @eventfd.write(1) unless @interrupted.swap(true, :relaxed)
   end
 
-  protected def system_add(io) : RegisteredEvents
+  protected def system_add(io, oneshot = false) : RegisteredEvents
     Crystal.trace :evloop, "epoll_ctl", op: "add", fd: io.fd, io: io.as(Void*), type: io.class.name
     events = LibC::EPOLLIN | LibC::EPOLLOUT | LibC::EPOLLRDHUP | LibC::EPOLLET
+    # events |= LibC::EPOLLONESHOT if oneshot
     @epoll.add(io.fd, events, u64: io.as(Void*).address.to_u64!)
     RegisteredEvents::READ | RegisteredEvents::WRITE
   end

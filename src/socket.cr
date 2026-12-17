@@ -6,6 +6,11 @@ class Socket < IO
   include Crystal::System::Socket
 
   # :nodoc:
+  TCP_FAST_FALLBACK_DELAY = 250.milliseconds
+
+  class_property tcp_fast_fallback : Bool = false
+
+  # :nodoc:
   SOMAXCONN = 128
 
   @volatile_fd : Atomic(Handle)

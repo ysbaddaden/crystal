@@ -313,6 +313,26 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
     end
   end
 
+  # TCP Connect with RFC 8305 Happy Eyeballs v2
+  #
+  # TODO: this method is far too complex, extract into a dedicated struct with
+  # focused methods
+  def tcp_connect_fast_fallback(addrinfos : ::Socket::Addrinfos, timeout : Time::Span?, blocking : Bool?) : {System::Socket::Handle, Bool} | IO::Error?
+    blocking = !!blocking
+    happy_eyeballs = HappyEyeballs.new(addrinfos, timeout, blocking)
+
+    case result = happy_eyeballs.connect
+    in System::Socket::Handle
+      {result, blocking}
+    in Errno
+      if result == Errno::ETIMEDOUT
+        IO::TimeoutError.new("Connect timed out")
+      else
+        ::Socket::ConnectError.new("connect", result)
+      end
+    end
+  end
+
   def send_to(socket : ::Socket, slice : Bytes, address : ::Socket::Address) : Int32
     bytes_sent = LibC.sendto(socket.fd, slice.to_unsafe.as(Void*), slice.size, 0, address, address.size)
     raise ::Socket::Error.from_errno("Error sending datagram to #{address}") if bytes_sent == -1
@@ -623,7 +643,7 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
   end
 
   # Add *io.fd* to the polling system, setting *io* as user data.
-  protected abstract def system_add(io) : RegisteredEvents
+  protected abstract def system_add(io, oneshot = false) : RegisteredEvents
 
   # Remove *io.fd* from the polling system. Must raise a `RuntimeError` on error.
   #
