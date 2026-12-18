@@ -1,61 +1,66 @@
-# TODO: fd should ideally be Crystal::System::Socket::Handle instead of Int32
-# FIXME: ::Socket::Addrinfos is undefined until `require "socket"`
+# The generic SocketT and AddrinfosT are because we can't directly reference
+# ::Socket and ::Socket::Addrinfos in instance variables because they are only
+# defined after an optional require "socket".
 
 class Crystal::EventLoop::Polling
   # :nodoc:
-  class TcpConnectAttempt
-    getter fd : Int32
+  class ConnectAttempt(SocketT)
+    getter socket : SocketT
     getter? ready : Bool = false
 
-    def initialize(@fd, @fiber, deadline, cancelation_token)
-      @event = uninitialized Event
-      @event.initialize(:timeout, fiber)
-      @event.wake_at = deadline if deadline
+    def initialize(@socket : SocketT, fiber, cancelation_token)
+      @event = Event.new(:io_write, fiber)
       @event.cancelation_token = cancelation_token
+    end
+
+    def fd
+      @socket.fd
+    end
+
+    def event
+      pointerof(@event)
     end
 
     def cancelation_token=(token)
       @event.cancelation_token = token
     end
 
-    def try_cancel? : Fiber?
-      @ready = true
-
-      if @event.fiber.try_cancel?(@event.cancelation_token)
-        @event.fiber
+    def register : Nil
+      EventLoop.current.register(@socket, pointerof(@event)) do |waiting|
+        @event.ready = true unless waiting
       end
     end
 
-    def add_waiter : Nil
-      event_loop = EventLoop.current
-      event_loop.system_add(attempt, oneshot: true)
-      event_loop.add_timer(pointerof(@event)) if @event.wake_at?
+    def cancel : Nil
+      EventLoop.current.unregister(@socket, pointerof(@event))
     end
 
     def close : Nil
-      event_loop = EventLoop.current
-      event_loop.system_del(self) { }
-      event_loop.delete_timer(pointerof(@event)) if @event.wake_at?
-    ensure
-      LibC.close(@fd)
+      @socket.close
     end
   end
 
   # :nodoc:
-  struct HappyEyeballs
-    @addrinfos : ::Socket::Addrinfos
+  struct HappyEyeballs(AddrinfosT, SocketT)
+    @addrinfos : AddrinfosT
     @deadline : Time::Instant?
     @blocking : Bool
-    @connected : Int32?
-    @os_error : Errno | Nil
+    @connected : SocketT?
+    @os_error : Errno?
     @index = 0
 
-    def initialize(@addrinfos, connect_timeout, @blocking)
-      @pending = Array(TcpConnectAttempt).new(@addrinfos.size)
-      @deadline = Time.instant + connect_timeout if connect_timeout
+    def self.connect(*args)
+      new(*args).connect
     end
 
-    def connect : Int32 | Errno
+    def initialize(@addrinfos, timeout, @blocking)
+      {% raise "ERROR: AddrinfosT must be ::Socket::Addrinfos" unless AddrinfosT == ::Socket::Addrinfos %}
+      {% raise "ERROR: SocketT must inherit from ::Socket" unless SocketT < ::Socket %}
+      @pending = Array(ConnectAttempt(SocketT)).new(@addrinfos.size)
+      @deadline = Time.instant + timeout if timeout
+    end
+
+    def connect : SocketT | Errno
       fiber = Fiber.current
 
       while true
@@ -76,9 +81,7 @@ class Crystal::EventLoop::Polling
         # after the previous wakeup completion check, and before we updated the
         # tokens, and we'd miss a notification
         if @pending.none?(&.ready?)
-          event = Event.new(:timeout, fiber, timeout: delay)
-          event.cancelation_token = cancelation_token
-          timeout_impl(pointerof(event))
+          Fiber.timeout(delay, cancelation_token)
         else
           # but it may have happened after we set the new cancelation token,
           # so we must resolve the new cancelation token
@@ -97,17 +100,16 @@ class Crystal::EventLoop::Polling
     end
 
     private def try_connect(addrinfo, cancelation_token)
-      fd = System::Socket.socket(addrinfo.family, addrinfo.type, addrinfo.protocol, @blocking)
+      socket = SocketT.new(family: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol)
+      attempt = ConnectAttempt.new(socket, Fiber.current, cancelation_token)
 
-      if LibC.connect(fd, addrinfo, addrinfo.size) == 0
-        @connected = fd
-        return true
+      if LibC.connect(socket.fd, addrinfo, addrinfo.size) == 0
+        return @connected = attempt.socket
       end
 
       case errno = Errno.value
       when Errno::EINPROGRESS, Errno::EALREADY
-        attempt = TcpConnectAttempt.new(fd, Fiber.current, @deadline, cancelation_token)
-        attempt.add_waiter
+        attempt.register
         @pending << attempt
       else
         @os_error ||= errno
@@ -118,18 +120,22 @@ class Crystal::EventLoop::Polling
 
     private def handle_completed_attempts
       @pending.reject! do |attempt|
-        if attempt.ready?
-          if (errno = Crystal::System::Socket.system_error(attempt.fd)).none?
-            @connected ||= attempt.fd
-          else
-            @os_error ||= errno
+        next false unless attempt.ready?
+
+        if (errno = Crystal::System::Socket.system_error(attempt.fd)).none?
+          if @connected
             attempt.close
+          else
+            @connected ||= attempt.socket
+            attempt.cancel
           end
-          true
         else
-          false
+          @os_error ||= errno
+          attempt.close
         end
       end
+
+      true
     end
 
     # Connected, or we failed to connect to all the addresses.
@@ -147,7 +153,7 @@ class Crystal::EventLoop::Polling
 
     # Delay until next attempt, clamped to the connect deadline.
     private def delay
-      if (timeout = @deadline.try(&.duration_since(System::Time.instant))) < ::Socket::TCP_FAST_FALLBACK_DELAY
+      if (timeout = @deadline.try(&.duration_since(System::Time.instant))) && timeout < ::Socket::TCP_FAST_FALLBACK_DELAY
         timeout
       else
         ::Socket::TCP_FAST_FALLBACK_DELAY

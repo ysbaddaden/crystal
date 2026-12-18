@@ -27,6 +27,8 @@ struct Crystal::EventLoop::Polling::Event
 
   # True if an IO event has timed out (i.e. we're past `#wake_at`).
   getter? timed_out : Bool = false
+
+  property? ready : Bool = false
   property cancelation_token : Fiber::CancelationToken = Fiber::CancelationToken.unarmed
 
   # The event can be added to the `Timers` list.
@@ -52,5 +54,13 @@ struct Crystal::EventLoop::Polling::Event
 
   def heap_compare(other : Pointer(self)) : Bool
     wake_at < other.value.wake_at
+  end
+
+  def try_cancel? : Fiber?
+    @ready = true
+
+    if @cancelation_token.unarmed? || @fiber.try_cancel?(@cancelation_token)
+      @fiber
+    end
   end
 end

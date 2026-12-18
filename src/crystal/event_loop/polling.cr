@@ -313,22 +313,17 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
     end
   end
 
-  # TCP Connect with RFC 8305 Happy Eyeballs v2
-  #
-  # TODO: this method is far too complex, extract into a dedicated struct with
-  # focused methods
-  def tcp_connect_fast_fallback(addrinfos : ::Socket::Addrinfos, timeout : Time::Span?, blocking : Bool?) : {System::Socket::Handle, Bool} | IO::Error?
-    blocking = !!blocking
-    happy_eyeballs = HappyEyeballs.new(addrinfos, timeout, blocking)
+  def tcp_connect_fast_fallback(addrinfos : ::Socket::Addrinfos, timeout : Time::Span?, blocking : Bool?) : ::Socket | IO::Error
+    obj = HappyEyeballs(::Socket::Addrinfos, ::TCPSocket)
 
-    case result = happy_eyeballs.connect
-    in System::Socket::Handle
-      {result, blocking}
+    case result = obj.connect(addrinfos, timeout, !!blocking)
+    in ::Socket
+      result
     in Errno
       if result == Errno::ETIMEDOUT
         IO::TimeoutError.new("Connect timed out")
       else
-        ::Socket::ConnectError.new("connect", result)
+        ::Socket::ConnectError.from_os_error("connect", result)
       end
     end
   end
@@ -496,19 +491,7 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
   private def wait(type : Polling::Event::Type, io, timeout)
     event = Event.new(type, Fiber.current, timeout: timeout)
 
-    io.__poll_descriptor do |pd|
-      # abort if closed before acquiring the lock (race)
-      return if io.closed?
-
-      # take ownership if needed, then register waiter
-      # don't wait if the waiter has already been marked ready (see Waiter#add)
-      pd.value.take_ownership(self, io)
-      waiting =
-        if type.io_read?
-          pd.value.@reader.add(pointerof(event))
-        else
-          pd.value.@writer.add(pointerof(event))
-        end
+    register(io, pointerof(event)) do |waiting|
       return unless waiting
 
       if event.wake_at?
@@ -532,20 +515,41 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
       timeout_impl(event)
       error = event.value.timed_out?
     ensure
-      if error
-        # either the timeout expired or we failed to add the event,
-        # in both cases: clear the waiter before returning
-        io.__poll_descriptor do |pd|
-          if type.io_read?
-            pd.value.@reader.delete(event)
-          else
-            pd.value.@writer.delete(event)
-          end
-        end
-      end
+      # either the timeout expired or we failed to add the event,
+      # in both cases: clear the waiter before returning
+      unregister(io, event) if error
     end
 
     event.value.timed_out?
+  end
+
+  protected def register(io, event : Event*, &)
+    io.__poll_descriptor do |pd|
+      # abort if closed before acquiring the lock (race)
+      return if io.closed?
+
+      # take ownership if needed, then register waiter
+      # don't wait if the waiter has already been marked ready (see Waiter#add)
+      pd.value.take_ownership(self, io)
+
+      waiting =
+        if event.value.type.io_read?
+          pd.value.@reader.add(event)
+        else
+          pd.value.@writer.add(event)
+        end
+      yield waiting
+    end
+  end
+
+  protected def unregister(io, event : Event*) : Nil
+    io.__poll_descriptor do |pd|
+      if event.value.type.io_read?
+        pd.value.@reader.delete(event)
+      else
+        pd.value.@writer.delete(event)
+      end
+    end
   end
 
   private def check_open(io : IO)
@@ -588,12 +592,12 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
   # Claims and resumes an I/O waiter while holding the poll descriptor lock.
   # Returns false if the timeout already owns the wakeup.
   protected def unsafe_resume_io(event : Event*, &) : Bool
-    fiber = event.value.fiber
-    token = event.value.cancelation_token
-    return false unless token.unarmed? || fiber.try_cancel?(token)
-
-    yield fiber
-    true
+    if fiber = event.value.try_cancel?
+      yield fiber
+      true
+    else
+      false
+    end
   end
 
   private def process_timers(timer_triggered : Bool, &) : Nil
@@ -643,7 +647,7 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
   end
 
   # Add *io.fd* to the polling system, setting *io* as user data.
-  protected abstract def system_add(io, oneshot = false) : RegisteredEvents
+  protected abstract def system_add(io) : RegisteredEvents
 
   # Remove *io.fd* from the polling system. Must raise a `RuntimeError` on error.
   #
