@@ -9,7 +9,7 @@ class Socket < IO
   TCP_FAST_FALLBACK_DELAY = 250.milliseconds
 
   # Enable or disable concurrent connections from
-  # [RFC 8305](https://tools.ietf.org/html/rfc5849) Happy Eyeballs v2 globally.
+  # [RFC 8305](https://www.rfc-editor.org/info/rfc8305) Happy Eyeballs v2 globally.
   #
   # When enabled, TCP connections try to connect currently to the next address
   # every 250ms until a connection succeeds, or all fail.
