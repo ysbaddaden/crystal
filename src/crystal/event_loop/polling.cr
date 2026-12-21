@@ -314,18 +314,7 @@ abstract class Crystal::EventLoop::Polling < Crystal::EventLoop
   end
 
   def tcp_connect_fast_fallback(addrinfos : ::Socket::Addrinfos, timeout : Time::Span?, blocking : Bool?) : ::Socket | IO::Error
-    obj = HappyEyeballs(::Socket::Addrinfos, ::TCPSocket)
-
-    case result = obj.connect(addrinfos, timeout, !!blocking)
-    in ::Socket
-      result
-    in Errno
-      if result == Errno::ETIMEDOUT
-        IO::TimeoutError.new("Connect timed out")
-      else
-        ::Socket::ConnectError.from_os_error("connect", result)
-      end
-    end
+    HappyEyeballs(::Socket::Addrinfos, ::TCPSocket).connect(addrinfos, timeout, !!blocking)
   end
 
   def send_to(socket : ::Socket, slice : Bytes, address : ::Socket::Address) : Int32

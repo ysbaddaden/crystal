@@ -28,7 +28,7 @@ struct Crystal::EventLoop::Polling::Event
   # True if an IO event has timed out (i.e. we're past `#wake_at`).
   getter? timed_out : Bool = false
 
-  property? ready : Bool = false
+  @ready = Atomic(Bool).new(false)
   property cancelation_token : Fiber::CancelationToken = Fiber::CancelationToken.unarmed
 
   # The event can be added to the `Timers` list.
@@ -56,11 +56,12 @@ struct Crystal::EventLoop::Polling::Event
     wake_at < other.value.wake_at
   end
 
-  def try_cancel? : Fiber?
-    @ready = true
+  def ready?
+    @ready.get(:relaxed)
+  end
 
-    if @cancelation_token.unarmed? || @fiber.try_cancel?(@cancelation_token)
-      @fiber
-    end
+  def try_cancel? : Fiber?
+    @ready.set(true)
+    @fiber if @cancelation_token.unarmed? || @fiber.try_cancel?(@cancelation_token)
   end
 end

@@ -22,7 +22,7 @@ class Crystal::EventLoop::Polling
       @event.cancelation_token = token
     end
 
-    def cancel : Nil
+    def unregister : Nil
       EventLoop.current.unregister(@socket, pointerof(@event))
     end
 
@@ -33,15 +33,14 @@ class Crystal::EventLoop::Polling
 
   # :nodoc:
   struct HappyEyeballs(AddrinfosT, SocketT) < EventLoop::HappyEyeballs(AddrinfosT, SocketT)
-    @os_error : Errno?
-
     def initialize(@addrinfos, timeout, @blocking)
-      super(addrinfos, timeout, blocking)
+      super
       @pending = Array(ConnectAttempt(SocketT)).new(@addrinfos.size)
     end
 
     private def try_connect(addrinfo, cancelation_token)
       socket = SocketT.new(family: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol)
+      attempt = ConnectAttempt.new(socket, Fiber.current, cancelation_token)
 
       if LibC.connect(socket.fd, addrinfo, addrinfo.size) == 0
         return @connected = socket
@@ -49,10 +48,10 @@ class Crystal::EventLoop::Polling
 
       case errno = Errno.value
       when Errno::EINPROGRESS, Errno::EALREADY
-        @pending << ConnectAttempt.new(socket, Fiber.current, cancelation_token)
+        @pending << attempt
       else
-        @os_error ||= errno
-        socket.close rescue nil
+        @os_error ||= ::Socket::ConnectError.from_os_error("connect", errno)
+        attempt.close
       end
 
       false
@@ -64,10 +63,10 @@ class Crystal::EventLoop::Polling
           attempt.close
         else
           @connected ||= attempt.socket
-          attempt.cancel
+          attempt.unregister
         end
       else
-        @os_error ||= errno
+        @os_error ||= ::Socket::ConnectError.from_os_error("connect", errno)
         attempt.close
       end
     end
