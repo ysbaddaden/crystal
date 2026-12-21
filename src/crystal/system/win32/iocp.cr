@@ -164,16 +164,18 @@ struct Crystal::System::IOCP
       DONE
     end
 
-    abstract def wait_for_result(timeout, & : WinError ->)
     private abstract def try_cancel : Bool
 
     @overlapped = LibC::OVERLAPPED.new
     getter iocp_handle : LibC::HANDLE = LibC::INVALID_HANDLE_VALUE
     @fiber = ::Fiber.current
 
-    # Completion can arrive as soon as the operation is submitted.
-    @cancelation_token = ::Fiber.current.arm_cancelation
     @state = Atomic(State).new(:started)
+
+    # Completion can arrive as soon as the operation is submitted. Operations
+    # with a shared waiter pass an unarmed token and handle wakeups themselves.
+    protected def initialize(@cancelation_token : ::Fiber::CancelationToken = ::Fiber.current.arm_cancelation)
+    end
 
     def self.run(*args, **opts, &)
       operation_storage = uninitialized ReferenceStorage(self)
@@ -222,6 +224,7 @@ struct Crystal::System::IOCP
 
   class IOOverlappedOperation < OverlappedOperation
     def initialize(@iocp_handle : LibC::HANDLE, @handle : LibC::HANDLE)
+      super()
     end
 
     def offset=(value : UInt64)
@@ -263,13 +266,9 @@ struct Crystal::System::IOCP
     end
   end
 
-  class WSAOverlappedOperation < OverlappedOperation
-    def initialize(@iocp_handle : LibC::HANDLE, @handle : LibC::SOCKET)
-    end
-
-    def wait_for_result(timeout, & : WinError ->)
-      wait_for_completion(timeout)
-      result { |error| yield error }
+  abstract class WSASocketOperation < OverlappedOperation
+    def initialize(@iocp_handle : LibC::HANDLE, @handle : LibC::SOCKET, cancelation_token : ::Fiber::CancelationToken = ::Fiber.current.arm_cancelation)
+      super(cancelation_token)
     end
 
     # Read the result after the event loop has consumed the completion packet.
@@ -306,10 +305,18 @@ struct Crystal::System::IOCP
     end
   end
 
+  class WSAOverlappedOperation < WSASocketOperation
+    def wait_for_result(timeout, & : WinError ->)
+      wait_for_completion(timeout)
+      result { |error| yield error }
+    end
+  end
+
   class GetAddrInfoOverlappedOperation < OverlappedOperation
     setter cancel_handle : LibC::HANDLE = LibC::INVALID_HANDLE_VALUE
 
     def initialize(@iocp_handle : LibC::HANDLE)
+      super()
     end
 
     def wait_for_result(timeout, & : WinError ->)
