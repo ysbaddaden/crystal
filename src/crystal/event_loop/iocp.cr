@@ -477,35 +477,61 @@ class Crystal::EventLoop::IOCP < Crystal::EventLoop
     {bytes_read.to_i32, ::Socket::Address.from(sockaddr, addrlen)}
   end
 
+  private enum ConnectStatus
+    Connected
+    Pending
+  end
+
   def connect(socket : ::Socket, address : ::Socket::Addrinfo | ::Socket::Address, timeout : ::Time::Span?) : IO::Error?
     System::IOCP::WSAOverlappedOperation.run(@iocp.handle, socket.fd) do |operation|
-      # This is: LibC.ConnectEx(fd, address, address.size, nil, 0, nil, overlapped)
-      result = System::Socket.connect_ex.call(socket.fd, address.to_unsafe, address.size, Pointer(Void).null, 0_u32, Pointer(UInt32).null, operation.to_unsafe)
+      result = connect_submit(socket, address, operation)
 
-      if result == 0
-        case error = WinError.wsa_value
-        when .wsa_io_pending?
-          # the operation is running asynchronously; do nothing
-        when .wsaeaddrnotavail?
-          return ::Socket::ConnectError.from_os_error("ConnectEx", error)
-        else
-          return ::Socket::Error.from_os_error("ConnectEx", error)
-        end
-      else
-        return nil
+      if result.is_a?(IO::Error)
+        return result
       end
 
-      operation.wait_for_result(timeout) do |error|
-        case error
-        when .wsa_io_incomplete?, .wsaeconnrefused?
-          return ::Socket::ConnectError.from_os_error("ConnectEx", error)
-        when .error_operation_aborted?
-          # FIXME: Not sure why this is necessary
-          return ::Socket::ConnectError.from_os_error("ConnectEx", error)
+      if result.pending?
+        operation.wait_for_result(timeout) do |error|
+          case error
+          when .wsa_io_incomplete?, .wsaeconnrefused?, .error_operation_aborted?
+            return ::Socket::ConnectError.from_os_error("ConnectEx", error)
+          end
         end
       end
 
-      nil
+      connect_update_context(socket)
+    end
+  end
+
+  private def connect_submit(socket, address, operation)
+    local_address = LibC::SockaddrIn6.new
+    local_address.sin6_family = socket.family
+    local_address.sin6_port = 0
+
+    unless LibC.bind(socket.fd, pointerof(local_address).as(LibC::Sockaddr*), sizeof(LibC::SockaddrIn6)) == 0
+      return ::Socket::BindError.from_wsa_error("Could not bind to '*'")
+    end
+
+    # This is: LibC.ConnectEx(fd, address, address.size, nil, 0, nil, overlapped)
+    result = System::Socket.connect_ex.call(socket.fd, address.to_unsafe, address.size, Pointer(Void).null, 0_u32, Pointer(UInt32).null, operation.to_unsafe)
+
+    # FILE_SKIP_COMPLETION_PORT_ON_SUCCESS suppresses the packet on inline success.
+    return ConnectStatus::Connected unless result.zero?
+
+    case error = WinError.wsa_value
+    when .wsa_io_pending?
+      ConnectStatus::Pending
+    when .wsaeaddrnotavail?
+      ::Socket::ConnectError.from_os_error("ConnectEx", error)
+    else
+      ::Socket::Error.from_os_error("ConnectEx", error)
+    end
+  end
+
+  # Update the socket properties used by getpeername, getsockname, and shutdown.
+  private def connect_update_context(socket) : IO::Error?
+    if LibC.setsockopt(socket.fd, LibC::SOL_SOCKET, LibC::SO_UPDATE_CONNECT_CONTEXT, nil, 0) == LibC::SOCKET_ERROR
+      ::Socket::Error.from_wsa_error("setsockopt #{LibC::SO_UPDATE_CONNECT_CONTEXT}")
     end
   end
 

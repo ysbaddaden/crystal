@@ -269,7 +269,11 @@ struct Crystal::System::IOCP
 
     def wait_for_result(timeout, & : WinError ->)
       wait_for_completion(timeout)
+      result { |error| yield error }
+    end
 
+    # Read the result after the event loop has consumed the completion packet.
+    def result(& : WinError ->)
       flags = 0_u32
       result = LibC.WSAGetOverlappedResult(@handle, self, out bytes, false, pointerof(flags))
       if result.zero?

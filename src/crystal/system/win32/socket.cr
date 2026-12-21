@@ -99,36 +99,9 @@ module Crystal::System::Socket
 
   private def system_connect(addr, timeout = nil)
     if type.stream?
-      system_connect_stream(addr, timeout)
+      event_loop.connect(self, addr, timeout)
     else
       system_connect_connectionless(addr, timeout)
-    end
-  end
-
-  private def system_connect_stream(addr, timeout)
-    address = LibC::SockaddrIn6.new
-    address.sin6_family = family
-    address.sin6_port = 0
-    unless LibC.bind(fd, pointerof(address).as(LibC::Sockaddr*), sizeof(LibC::SockaddrIn6)) == 0
-      return ::Socket::BindError.from_wsa_error("Could not bind to '*'")
-    end
-
-    error = event_loop.connect(self, addr, timeout)
-
-    if error
-      return error
-    end
-
-    # from https://learn.microsoft.com/en-us/windows/win32/winsock/sol-socket-socket-options:
-    #
-    # > This option is used with the ConnectEx, WSAConnectByList, and
-    # > WSAConnectByName functions. This option updates the properties of the
-    # > socket after the connection is established. This option should be set
-    # > if the getpeername, getsockname, getsockopt, setsockopt, or shutdown
-    # > functions are to be used on the connected socket.
-    optname = LibC::SO_UPDATE_CONNECT_CONTEXT
-    if LibC.setsockopt(fd, LibC::SOL_SOCKET, optname, nil, 0) == LibC::SOCKET_ERROR
-      return ::Socket::Error.from_wsa_error("setsockopt #{optname}")
     end
   end
 
