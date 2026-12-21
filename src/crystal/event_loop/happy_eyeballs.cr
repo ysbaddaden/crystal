@@ -8,6 +8,7 @@ class Crystal::EventLoop
     @addrinfos : AddrinfosT
     @deadline : Time::Instant?
     @connected : SocketT?
+    @os_error : ::Socket::Error?
     @index = 0
     @blocking : Bool
 
@@ -53,7 +54,7 @@ class Crystal::EventLoop
         handle_completed_attempts
 
         break if completed?
-        return Errno::ETIMEDOUT if connect_timeout?
+        return IO::TimeoutError.new("Connect timed out") if connect_timeout?
       end
 
       if socket = @connected
