@@ -105,6 +105,42 @@ module Crystal::System::Socket
     end
   end
 
+  protected def system_connect_stream(address, timeout, operation)
+    local_address = LibC::SockaddrIn6.new
+    local_address.sin6_family = family
+    local_address.sin6_port = 0
+
+    if LibC.bind(fd, pointerof(local_address).as(LibC::Sockaddr*), sizeof(LibC::SockaddrIn6)) == 0
+      return ::Socket::BindError.from_wsa_error("Could not bind to '*'")
+    end
+
+    # This is: LibC.ConnectEx(fd, address, address.size, nil, 0, nil, overlapped)
+    if connect_ex.call(fd, address.to_unsafe, address.size, Pointer(Void).null, 0_u32, Pointer(UInt32).null, operation.to_unsafe) == 0
+      case error = WinError.wsa_value
+      when .wsa_io_pending?
+        operation.wait_for_result(timeout) do |error|
+          case error
+          when .wsa_io_incomplete?, .wsaeconnrefused?, .error_operation_aborted?
+            # FIXME: not sure why .error_operation_aborted is necessary
+            return ::Socket::ConnectError.from_os_error("ConnectEx", error)
+          end
+        end
+      when .wsaeaddrnotavail?
+        return ::Socket::ConnectError.from_os_error("ConnectEx", error)
+      else
+        return ::Socket::Error.from_os_error("ConnectEx", error)
+      end
+    end
+
+    system_update_connect_context
+  end
+
+  private def system_update_connect_context
+    if LibC.setsockopt(fd, LibC::SOL_SOCKET, LibC::SO_UPDATE_CONNECT_CONTEXT, nil, 0) == LibC::SOCKET_ERROR
+      ::Socket::Error.from_wsa_error("setsockopt #{LibC::SO_UPDATE_CONNECT_CONTEXT}")
+    end
+  end
+
   private def system_connect_connectionless(addr, timeout)
     ret = LibC.connect(fd, addr, addr.size)
     if ret == LibC::SOCKET_ERROR

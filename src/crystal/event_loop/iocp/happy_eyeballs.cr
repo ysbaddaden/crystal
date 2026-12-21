@@ -1,22 +1,23 @@
+require "../happy_eyeballs"
+
 class Crystal::EventLoop::IOCP
   # :nodoc:
   class ConnectAttempt(AddrinfosT, SocketT) < System::IOCP::WSASocketOperation
     getter socket : SocketT
-    property? ready : Bool = false
+    setter cancelation_token
+    @ready : Atomic(Bool) = false
 
     def initialize(@socket : SocketT, @fiber : Fiber, cancelation_token)
       super(EventLoop.current.iocp_handle, socket.fd, cancelation_token)
     end
 
-    def cancelation_token=(@cancelation_token)
+    def complete : ::Fiber?
+      @ready.set(true)
+      @fiber if @fiber.try_cancel?(@cancelation_token)
     end
 
-    def complete : ::Fiber?
-      @ready = true
-
-      if @fiber.try_cancel?(@cancelation_token)
-        @fiber
-      end
+    def ready?
+      @ready.get(:relaxed)
     end
 
     def close : Nil
@@ -26,57 +27,42 @@ class Crystal::EventLoop::IOCP
 
   # :nodoc:
   struct HappyEyeballs(AddrinfosT, SocketT) < EventLoop::HappyEyeballs(AddrinfosT, SocketT)
-    @os_error : WinError?
-
-    def initialize(addrinfos : AddrinfosT, timeout : Time::Span?, blocking : Bool?)
-      super(addrinfos, timeout, blocking)
+    def initialize(addrinfos : AddrinfosT, timeout : Time::Span?, blocking : Bool)
+      super
       @pending = Array(ConnectAttempt(AddrinfosT, SocketT)).new(@addrinfos.size)
     end
 
-    private def try_connect(addrinfo) : Socket?
+    private def try_connect(addrinfo, cancelation_token) : SocketT?
       socket = SocketT.new(family: addrinfo.family, type: addrinfo.type, protocol: addrinfo.protocol)
-      operation = ConnectAttempt.new(socket, fiber)
+      attempt = ConnectAttempt(AddrinfosT, SocketT).new(socket, Fiber.current, cancelation_token)
 
-      case error = EventLoop.current.connect_submit(socket, addrinfo, operation)
-      when WinError::ERROR_SUCCESS
-        EventLoop.current.update_connect_context(socket)
-        return @connected = socket
-      when WinError::WSA_IO_PENDING
-        @pending << operation
-      else
+      if error = socket.system_connect_stream(addrinfo, timeout, operation: attempt)
         @os_error ||= error
-      end
-
-      nil
-    ensure
-      if socket && socket != @connected
-        socket.close rescue nil
+        attempt.close
+      else
+        @connected = socket
       end
     end
 
     private def handle_completed(attempt) : Nil
-      @pending.reject! do |attempt|
-        next false unless attempt.ready?
-
-        if @connected
-          attempt.close
-        else
-          attempt.result do |error|
-            @os_error ||= error
-            attempt.close
-            return
-          end
-
-          if LibC.setsockopt(socket.fd, LibC::SOL_SOCKET, LibC::SO_UPDATE_CONNECT_CONTEXT, nil, 0) == LibC::SOCKET_ERROR
-            @os_error ||= error
-            attempt.close
-          else
-            @connected = attempt.socket
-          end
-        end
-
-        true
+      if @connected
+        attempt.close
+        return
       end
+
+      attempt.result do |error|
+        @os_error ||= error
+        attempt.close
+        return
+      end
+
+      if error = socket.system_update_connect_context
+        @os_error ||= error
+        attempt.close
+        return
+      end
+
+      @connected = attempt.socket
     end
   end
 end

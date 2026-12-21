@@ -484,46 +484,12 @@ class Crystal::EventLoop::IOCP < Crystal::EventLoop
 
   def connect(socket : ::Socket, address : ::Socket::Addrinfo | ::Socket::Address, timeout : ::Time::Span?) : IO::Error?
     System::IOCP::WSAOverlappedOperation.run(@iocp.handle, socket.fd) do |operation|
-      case error = connect_submit(socket, address, operation)
-      when .wsa_io_pending?
-        operation.wait_for_result(timeout) do |error|
-          case error
-          when .wsa_io_incomplete?, .wsaeconnrefused?, .error_operation_aborted?
-            return ::Socket::ConnectError.from_os_error("ConnectEx", error)
-          end
-        end
-      when .wsaeaddrnotavail?
-        ::Socket::ConnectError.from_os_error("ConnectEx", error)
-      else
-        ::Socket::Error.from_os_error("ConnectEx", error)
-      end
-
-      if LibC.setsockopt(socket.fd, LibC::SOL_SOCKET, LibC::SO_UPDATE_CONNECT_CONTEXT, nil, 0) == LibC::SOCKET_ERROR
-        ::Socket::Error.from_wsa_error("setsockopt #{LibC::SO_UPDATE_CONNECT_CONTEXT}")
-      end
+      socket.system_connect_stream(address, timeout, operation)
     end
   end
 
   def tcp_connect_fast_fallback(addrinfos : ::Socket::Addrinfos, timeout : Time::Span?, blocking : Bool?) : ::TCPSocket | IO::Error
-    HappyEyeballs(::Socket::Addrinfos, ::TCPSocket).connect(addrinfos, timeout, blocking)
-  end
-
-  protected def connect_submit(socket, address, operation)
-    local_address = LibC::SockaddrIn6.new
-    local_address.sin6_family = socket.family
-    local_address.sin6_port = 0
-
-    unless LibC.bind(socket.fd, pointerof(local_address).as(LibC::Sockaddr*), sizeof(LibC::SockaddrIn6)) == 0
-      return ::Socket::BindError.from_wsa_error("Could not bind to '*'")
-    end
-
-    # This is: LibC.ConnectEx(fd, address, address.size, nil, 0, nil, overlapped)
-    ret = System::Socket.connect_ex.call(socket.fd, address.to_unsafe, address.size, Pointer(Void).null, 0_u32, Pointer(UInt32).null, operation.to_unsafe)
-    if ret.zero?
-      WinError::ERROR_SUCCESS
-    else
-      WinError.wsa_value
-    end
+    HappyEyeballs(::Socket::Addrinfos, ::TCPSocket).connect(addrinfos, timeout, !!blocking)
   end
 
   def accept(socket : ::Socket) : {::Socket::Handle, Bool}?
