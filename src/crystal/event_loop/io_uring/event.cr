@@ -11,6 +11,8 @@ struct Crystal::EventLoop::IoUring::Event
   getter! fiber : Fiber
   property! res : Int32
   property! wake_at : Time::Instant?
+
+  @ready = Atomic(Bool).new(false)
   property cancelation_token : Fiber::CancelationToken = Fiber::CancelationToken.unarmed
 
   # True if an IO event has timed out (i.e. we're past `#wake_at`).
@@ -43,5 +45,14 @@ struct Crystal::EventLoop::IoUring::Event
 
   def heap_compare(other : Pointer(self)) : Bool
     wake_at < other.value.wake_at
+  end
+
+  def ready?
+    @ready.get(:relaxed)
+  end
+
+  def try_cancel? : Fiber?
+    @ready.set(true)
+    @fiber if @cancelation_token.unarmed? || @fiber.try_cancel?(@cancelation_token)
   end
 end

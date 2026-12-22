@@ -432,7 +432,7 @@ class Crystal::EventLoop::IoUring < Crystal::EventLoop
         event.value.res = cqe.value.res
         # event.value.flags = cqe.value.flags
 
-        if fiber = event.value.fiber?
+        if fiber = event.value.try_cancel?
           yield fiber
         end
       end
@@ -633,7 +633,7 @@ class Crystal::EventLoop::IoUring < Crystal::EventLoop
         file_descriptor.__evloop_reader = ring
         -> {
           if file_descriptor.closed? && file_descriptor.__evloop_reader?
-            cancel(file_descriptor.fd)
+            cancel_nonblock(file_descriptor.fd)
           end
         }
       {% else %}
@@ -666,7 +666,7 @@ class Crystal::EventLoop::IoUring < Crystal::EventLoop
         file_descriptor.__evloop_writer = ring
         -> {
           if file_descriptor.closed? && file_descriptor.__evloop_writer?
-            cancel(file_descriptor.fd)
+            cancel_nonblock(file_descriptor.fd)
           end
         }
       {% else %}
@@ -700,10 +700,10 @@ class Crystal::EventLoop::IoUring < Crystal::EventLoop
   def shutdown(file_descriptor : System::FileDescriptor) : Nil
     {% if !flag?(:without_mt) %}
       if reader_ring = file_descriptor.__evloop_reader?
-        cancel(file_descriptor.fd, ring: reader_ring)
+        cancel_nonblock(file_descriptor.fd, ring: reader_ring)
       end
       if (writer_ring = file_descriptor.__evloop_writer?) && (writer_ring != reader_ring)
-        cancel(file_descriptor.fd, ring: writer_ring)
+        cancel_nonblock(file_descriptor.fd, ring: writer_ring)
       end
     {% else %}
       ring.submit do |sqe|
@@ -797,8 +797,24 @@ class Crystal::EventLoop::IoUring < Crystal::EventLoop
     end
   end
 
+  def tcp_connect_fast_fallback(addrinfos : ::Socket::Addrinfos, timeout : Time::Span?, blocking : Bool?) : ::Socket | IO::Error
+    HappyEyeballs(::Socket::Addrinfos, ::TCPSocket).connect(addrinfos, timeout, !!blocking)
+  end
+
+  protected def connect_nonblock(event : Event*, socket : ::Socket, sockaddr : LibC::SockaddrIn6*, addrlen : Int32) : Ring
+    (ring = self.ring).submit do |sqe|
+      sqe.value.opcode = LibC::IORING_OP_CONNECT
+      sqe.value.fd = socket.fd
+      sqe.value.addr = sockaddr.address.to_u64!
+      sqe.value.off = addrlen.to_u64!
+    end
+    ring
+  end
+
   def send_to(socket : ::Socket, slice : Bytes, address : ::Socket::Address) : Int32
-    sockaddr = address.to_unsafe # OPTIMIZE: #to_unsafe allocates (not needed)
+    # OPTIMIZE: Address#to_unsafe allocates (not needed)
+    # NOTE: Addrinfo#to_unsafe doesn't allocate
+    sockaddr = address.to_unsafe
     addrlen = address.size
 
     res = async(LibC::IORING_OP_SEND, socket.@write_timeout) do |sqe|
@@ -987,13 +1003,33 @@ class Crystal::EventLoop::IoUring < Crystal::EventLoop
     end
   end
 
+  def close_nonblock(socket : ::Socket) : Nil
+    if fd = socket.close_volatile_fd?
+      ring.submit do |sqe|
+        sqes[1].value.opcode = LibC::IORING_OP_CLOSE
+        sqes[1].value.fd = fd
+      end
+    end
+  end
+
   # internals
 
   private def check_open(io)
     raise IO::Error.new("Closed stream") if io.closed?
   end
 
-  private def cancel(fd, ring = self.ring)
+  protected def cancel(fd, ring = self.ring)
+    async_impl do |event|
+      ring.submit do |sqe|
+        sqe.value.opcode = LibC::IORING_OP_ASYNC_CANCEL
+        sqe.value.fd = fd
+        sqe.value.cancel_flags = LibC::IORING_ASYNC_CANCEL_FD | LibC::IORING_ASYNC_CANCEL_ALL
+        sqe.value.user_data = event.address.to_u64!
+      end
+    end
+  end
+
+  private def cancel_nonblock(fd, ring = self.ring)
     if (ring == self.ring) || !System::IoUring.supports_register_sync_cancel?
       # submit to local ring, or to another ring for legacy kernels
       ring.submit do |sqe|
