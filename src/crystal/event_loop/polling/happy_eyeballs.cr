@@ -62,7 +62,7 @@ class Crystal::EventLoop::Polling
         if @connected
           attempt.close
         else
-          @connected ||= attempt.socket
+          @connected = attempt.socket
           attempt.unregister
         end
       else
