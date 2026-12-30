@@ -2,9 +2,10 @@
 #
 # - `basic` enables basic reentrancy checks only.
 # - `default` or omitting the flag enables non-transitive detection.
+# - `cycles` also detects longer cycles through checked exclusive locks.
 # - `force` considers unchecked as checked, and is otherwise identical to `default`.
-{% if (level = flag?(:deadlock_detection)) != false && level != "basic" && level != "default" && level != "force" %}
-  {% raise "Invalid deadlock_detection level: #{level}. Expected basic, default, or force." %}
+{% if (level = flag?(:deadlock_detection)) != false && !["basic", "default", "cycles", "force"].includes?(level) %}
+  {% raise "Invalid deadlock_detection level: #{level}. Expected basic, default, cycles, or force." %}
 {% end %}
 
 # Deadlock algorithm as per DEADLOCKS AS RUNTIME EXCEPTIONS By Rafael Brandão
@@ -37,11 +38,37 @@ class Fiber
     # array thus means unlocked.
     property? owned_locks : Nil | Sync::Deadlockable | Array(Sync::Deadlockable)
   {% end %}
+
+  {% if flag?(:deadlock_detection) == "cycles" %}
+    # Actually a Sync::Deadlockable but that's a nilable module union and that's
+    # not a valid atomic type, despite the final type being a nilable reference
+    # union.
+    @waiting_on_lock = Atomic(Pointer(Void)).new(Pointer(Void).null)
+
+    # :nodoc:
+    def waiting_on_lock=(waiting_on_lock : Sync::Deadlockable?)
+      pointer = waiting_on_lock ? waiting_on_lock.as(Void*) : Pointer(Void).null
+      @waiting_on_lock.set(pointer)
+    end
+
+    # :nodoc:
+    def waiting_on_lock? : Sync::Deadlockable?
+      # A non-null slot contains a reference published by a Sync::Deadlockable
+      # lock. Cast the non-nil module type because the nilable module union
+      # has a tagged representation.
+      pointer = @waiting_on_lock.get
+      pointer.unsafe_as(Sync::Deadlockable) unless pointer.null?
+    end
+  {% end %}
 end
 
 module Sync
   # :nodoc:
   module Deadlockable
+    macro included
+      {% raise "Sync::Deadlockable must be a Reference type" unless @type < Reference %}
+    end
+
     # While most usages could merely check `Fiber#owned_locks`, to be able to
     # check for deadlocks across multiple locks, we need to know the current
     # owner of the lock.
@@ -51,7 +78,7 @@ module Sync
       locked_by? == Fiber.current
     end
 
-    private def locked_by? : Fiber?
+    protected def locked_by? : Fiber?
       {% if flag?(:deadlock_detection) == "basic" %}
         @locked_by.lazy_get
       {% else %}
@@ -86,6 +113,67 @@ module Sync
         released_lock(Fiber.current)
       {% end %}
     end
+
+    private def acquire_lock_slow : Nil
+      {% if flag?(:deadlock_detection) == "basic" %}
+        @mu.lock_slow { }
+      {% elsif flag?(:deadlock_detection) == "cycles" %}
+        fiber = Fiber.current
+        begin
+          @mu.lock_slow do
+            detect_deadlock!
+
+            # MU has queued this fiber. Publish before walking so that the
+            # last fiber to publish in a cycle can see the other waiters.
+            fiber.waiting_on_lock = self
+            detect_cycle!(fiber)
+          end
+        ensure
+          fiber.waiting_on_lock = nil
+        end
+      {% else %}
+        @mu.lock_slow { detect_deadlock! }
+      {% end %}
+    end
+
+    {% if flag?(:deadlock_detection) == "cycles" %}
+      private def detect_cycle!(fiber : Fiber) : Nil
+        # With both walkers starting at the current fiber, their first meeting
+        # is at that fiber if it is part of the cycle.
+        slow = fast = fiber
+        cycle_size = 0
+        loop do
+          return unless slow = waiting_for_owner?(slow)
+          return unless fast = waiting_for_owner?(fast)
+          return unless fast = waiting_for_owner?(fast)
+          cycle_size += 1
+          break if slow == fast
+        end
+        return unless slow == fiber && cycle_size > 1
+
+        # Walk the candidate cycle again to collect the diagnostic. The length
+        # bounds this walk if ownership changes. A fiber that wakes and requeues
+        # on the same lock can still appear as the same waiter.
+        waits = [] of {Fiber, Deadlockable}
+        waiter = fiber
+        cycle_size.times do |index|
+          return if index > 0 && waiter == fiber
+          return unless lock = waiter.waiting_on_lock?
+          return unless lock.waiting?(waiter)
+          waits << {waiter, lock}
+          return unless waiter = lock.locked_by?
+        end
+        return unless waiter == fiber
+
+        raise Error::Deadlock.for_cycle(waits)
+      end
+
+      private def waiting_for_owner?(fiber : Fiber) : Fiber?
+        if (lock = fiber.waiting_on_lock?) && lock.waiting?(fiber)
+          lock.locked_by?
+        end
+      end
+    {% end %}
 
     {% unless flag?(:deadlock_detection) == "basic" %}
       private struct Tainted

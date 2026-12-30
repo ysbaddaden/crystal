@@ -77,6 +77,53 @@ describe Sync::Deadlockable do
     rwlock.@mu.held?.should be_false, "expected rwlock to have been write unlocked"
   end
 
+  {% if flag?(:deadlock_detection) == "cycles" %}
+    [3, 4].each do |size|
+      it "detects a #{size}-fiber lock cycle" do
+        locks = Array.new(size) { Sync::Mutex.new }
+        ready = WaitGroup.new(size)
+        results = Channel(Exception?).new(size)
+
+        fibers = locks.map_with_index do |lock, index|
+          next_lock = locks[(index + 1) % locks.size]
+
+          spawn(name: "cycle-f#{index}") do
+            lock.synchronize do
+              ready.done
+              ready.wait
+              next_lock.synchronize { }
+            end
+            results.send(nil)
+          rescue ex
+            results.send(ex)
+          end
+        end
+
+        detected = false
+
+        locks.size.times do
+          select
+          when error = results.receive
+            if error
+              error.should be_a(Sync::Error::Deadlock)
+              error.message.to_s.should contain("Deadlock cycle:")
+              detected = true
+            end
+          when timeout(1.second)
+            fibers.each_with_index do |fiber, index|
+              next_lock = locks[(index + 1) % locks.size]
+              next_lock.@mu.waiting?(fiber).should be_true
+            end
+            fail "All #{size} fibers are waiting in a lock cycle, but no deadlock was reported"
+          end
+        end
+
+        detected.should be_true
+        locks.each { |lock| lock.@mu.held?.should be_false }
+      end
+    end
+  {% end %}
+
   describe "rwlock reentrancy" do
     it "lock_read -> lock_read" do
       expect_raises(Sync::Error::Deadlock, "Can't acquire read lock recursively") do

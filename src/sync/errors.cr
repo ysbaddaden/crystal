@@ -32,6 +32,21 @@ module Sync
         new(message, fiber1, fiber2, lock1, lock2)
       end
 
+      # :nodoc:
+      def self.for_cycle(waits)
+        message = String.build do |io|
+          io << "Deadlock cycle: "
+          waits.each_with_index do |(fiber, lock), index|
+            io << ", " unless index == 0
+            io << "fiber " << to_name(fiber) << " waits for " << to_name(lock)
+          end
+        end
+        fiber, awaited_lock = waits.first
+        owner, _ = waits[1]
+        _, held_lock = waits.last
+        new(message, fiber, owner, held_lock, awaited_lock)
+      end
+
       private def self.to_name(fiber : Fiber)
         String.build do |io|
           if name = fiber.name
