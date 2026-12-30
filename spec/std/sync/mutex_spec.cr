@@ -73,36 +73,38 @@ describe Sync::Mutex do
     end
   end
 
-  describe "unchecked" do
-    it "hangs on deadlock" do
-      m = Sync::Mutex.new(:unchecked)
-      done = started = locked = false
+  {% unless flag?(:deadlock_detection) == "force" %}
+    describe "unchecked" do
+      it "hangs on deadlock" do
+        m = Sync::Mutex.new(:unchecked)
+        done = started = locked = false
 
-      spawn do
-        started = true
+        spawn do
+          started = true
 
-        m.lock
-        locked = true
+          m.lock
+          locked = true
 
-        m.lock # deadlock
-        raise "ERROR: unreachable" unless done
+          m.lock # deadlock
+          raise "ERROR: unreachable" unless done
+        end
+
+        Sync.eventually { started.should be_true }
+        Sync.eventually { locked.should be_true }
+        sleep 10.milliseconds
+
+        # unlock the fiber (cleanup)
+        done = true
+        m.unlock
       end
 
-      Sync.eventually { started.should be_true }
-      Sync.eventually { locked.should be_true }
-      sleep 10.milliseconds
-
-      # unlock the fiber (cleanup)
-      done = true
-      m.unlock
+      it "unlocks from other fiber" do
+        m = Sync::Mutex.new(:unchecked)
+        m.lock
+        Sync.async { m.unlock }
+      end
     end
-
-    it "unlocks from other fiber" do
-      m = Sync::Mutex.new(:unchecked)
-      m.lock
-      Sync.async { m.unlock }
-    end
-  end
+  {% end %}
 
   describe "checked" do
     it "raises on deadlock" do

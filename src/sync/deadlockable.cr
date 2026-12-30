@@ -2,10 +2,9 @@
 #
 # - `basic` enables basic reentrancy checks only.
 # - `default` or omitting the flag enables non-transitive detection.
-#
-# The higher the level the higher the runtime cost.
-{% if (level = flag?(:deadlock_detection)) != false && level != "basic" && level != "default" %}
-  {% raise "Invalid deadlock_detection level: #{level}. Expected basic or default." %}
+# - `force` considers unchecked as checked, and is otherwise identical to `default`.
+{% if (level = flag?(:deadlock_detection)) != false && level != "basic" && level != "default" && level != "force" %}
+  {% raise "Invalid deadlock_detection level: #{level}. Expected basic, default, or force." %}
 {% end %}
 
 # Deadlock algorithm as per DEADLOCKS AS RUNTIME EXCEPTIONS By Rafael Brandão

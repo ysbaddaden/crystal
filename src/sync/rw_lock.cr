@@ -26,6 +26,9 @@ module Sync
     include Deadlockable
 
     def initialize(@type : Type = :checked)
+      {% if flag?(:deadlock_detection) == "force" %}
+        @type = Type::Checked if @type.unchecked?
+      {% end %}
       @counter = 0
       @mu = MU.new
     end

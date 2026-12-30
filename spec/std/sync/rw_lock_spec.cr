@@ -103,39 +103,41 @@ describe Sync::RWLock do
     counter.lazy_get.should be > 0
   end
 
-  describe "unchecked" do
-    it "deadlocks on re-lock write" do
-      done = started = locked = false
-      lock = Sync::RWLock.new(:unchecked)
+  {% unless flag?(:deadlock_detection) == "force" %}
+    describe "unchecked" do
+      it "deadlocks on re-lock write" do
+        done = started = locked = false
+        lock = Sync::RWLock.new(:unchecked)
 
-      spawn do
-        started = true
-        lock.lock_write
-        locked = true
-        lock.lock_write # deadlock
-        raise "ERROR: unreachable" unless done
+        spawn do
+          started = true
+          lock.lock_write
+          locked = true
+          lock.lock_write # deadlock
+          raise "ERROR: unreachable" unless done
+        end
+
+        Sync.eventually { started.should be_true }
+        Sync.eventually { locked.should be_true }
+        sleep 10.milliseconds
+
+        # unlock the fiber (cleanup)
+        done = true
+        lock.unlock_write
       end
 
-      Sync.eventually { started.should be_true }
-      Sync.eventually { locked.should be_true }
-      sleep 10.milliseconds
+      it "unlocks write despite not being locked" do
+        lock = Sync::RWLock.new(:unchecked)
+        expect_raises(RuntimeError) { lock.unlock_write } # MU has a safety check
+      end
 
-      # unlock the fiber (cleanup)
-      done = true
-      lock.unlock_write
+      it "unlocks write from another fiber" do
+        lock = Sync::RWLock.new(:unchecked)
+        lock.lock_write
+        Sync.async { lock.unlock_write } # nothing raised
+      end
     end
-
-    it "unlocks write despite not being locked" do
-      lock = Sync::RWLock.new(:unchecked)
-      expect_raises(RuntimeError) { lock.unlock_write } # MU has a safety check
-    end
-
-    it "unlocks write from another fiber" do
-      lock = Sync::RWLock.new(:unchecked)
-      lock.lock_write
-      Sync.async { lock.unlock_write } # nothing raised
-    end
-  end
+  {% end %}
 
   describe "checked" do
     it "raises on re-lock write" do
