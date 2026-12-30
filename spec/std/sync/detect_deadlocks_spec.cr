@@ -1,4 +1,4 @@
-{% skip_file if flag?(:without_deadlock_detection) %}
+{% skip_file if flag?(:deadlock_detection) == "basic" %}
 
 require "./spec_helper"
 

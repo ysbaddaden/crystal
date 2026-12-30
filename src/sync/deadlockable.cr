@@ -1,3 +1,13 @@
+# Use `-Ddeadlock_detection=<level>` to select a general protection level.
+#
+# - `basic` enables basic reentrancy checks only.
+# - `default` or omitting the flag enables non-transitive detection.
+#
+# The higher the level the higher the runtime cost.
+{% if (level = flag?(:deadlock_detection)) != false && level != "basic" && level != "default" %}
+  {% raise "Invalid deadlock_detection level: #{level}. Expected basic or default." %}
+{% end %}
+
 # Deadlock algorithm as per DEADLOCKS AS RUNTIME EXCEPTIONS By Rafael Brandão
 # Lôbo: https://scispace.com/pdf/deadlocks-as-runtime-exceptions-55xszs6s43.pdf
 #
@@ -20,7 +30,7 @@
 require "weak_ref"
 
 class Fiber
-  {% unless flag?(:without_deadlock_detection) %}
+  {% unless flag?(:deadlock_detection) == "basic" %}
     # :nodoc:
     #
     # Locks that the current fiber currently holds. The Array is only allocated
@@ -43,7 +53,7 @@ module Sync
     end
 
     private def locked_by? : Fiber?
-      {% if flag?(:without_deadlock_detection) %}
+      {% if flag?(:deadlock_detection) == "basic" %}
         @locked_by.lazy_get
       {% else %}
         @locked_by.get(:relaxed)
@@ -51,7 +61,7 @@ module Sync
     end
 
     private def locked_by=(fiber : Fiber?)
-      {% if flag?(:without_deadlock_detection) %}
+      {% if flag?(:deadlock_detection) == "basic" %}
         @locked_by.lazy_set(fiber)
       {% else %}
         @locked_by.set(fiber, :relaxed)
@@ -64,7 +74,7 @@ module Sync
       self.locked_by = fiber
       @counter = counter if @type.reentrant?
 
-      {% unless flag?(:without_deadlock_detection) %}
+      {% unless flag?(:deadlock_detection) == "basic" %}
         acquired_lock(fiber)
         detect_indirect_deadlock!(fiber) { yield }
       {% end %}
@@ -73,12 +83,12 @@ module Sync
     private def unset_owner : Nil
       self.locked_by = nil
 
-      {% unless flag?(:without_deadlock_detection) %}
+      {% unless flag?(:deadlock_detection) == "basic" %}
         released_lock(Fiber.current)
       {% end %}
     end
 
-    {% unless flag?(:without_deadlock_detection) %}
+    {% unless flag?(:deadlock_detection) == "basic" %}
       private struct Tainted
         @fiber : WeakRef(Fiber)
         @other_fiber : WeakRef(Fiber)

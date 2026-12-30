@@ -7,7 +7,7 @@ describe Sync::RWLock do
 
     lock = Sync::RWLock.new
     lock.lock_read
-    {% if flag?(:without_deadlock_detection) %}
+    {% if flag?(:deadlock_detection) == "basic" %}
       lock.lock_read # <= safe because no attempt to lock write (yet)
     {% end %}
 
@@ -19,7 +19,7 @@ describe Sync::RWLock do
     sleep(10.milliseconds)
     done.should be_false
 
-    {% if flag?(:without_deadlock_detection) %}
+    {% if flag?(:deadlock_detection) == "basic" %}
       lock.unlock_read
       sleep(10.milliseconds)
       done.should be_false

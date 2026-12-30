@@ -55,7 +55,7 @@ module Sync
       end
 
       @mu.lock_slow do
-        {% unless flag?(:without_deadlock_detection) %} detect_deadlock! {% end %}
+        {% unless flag?(:deadlock_detection) == "basic" %} detect_deadlock! {% end %}
       end
 
       set_owner

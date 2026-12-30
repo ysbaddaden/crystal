@@ -52,7 +52,7 @@ module Sync
     def try_lock_read? : Bool
       success = @mu.try_rlock?
 
-      {% unless flag?(:without_deadlock_detection) %}
+      {% unless flag?(:deadlock_detection) == "basic" %}
         if success && !@type.unchecked?
           fiber = Fiber.current
           if owns_lock?(fiber)
@@ -77,7 +77,7 @@ module Sync
     # relock read can result in a deadlock if another fiber is trying to lock
     # write!
     def lock_read : Nil
-      {% unless flag?(:without_deadlock_detection) %}
+      {% unless flag?(:deadlock_detection) == "basic" %}
         unless @type.unchecked?
           fiber = Fiber.current
           if owns_lock?(fiber)
@@ -94,7 +94,7 @@ module Sync
 
       @mu.rlock
 
-      {% unless flag?(:without_deadlock_detection) %}
+      {% unless flag?(:deadlock_detection) == "basic" %}
         acquired_lock(Fiber.current) unless @type.unchecked?
       {% end %}
     end
@@ -107,7 +107,7 @@ module Sync
     def unlock_read : Nil
       @mu.runlock
 
-      {% unless flag?(:without_deadlock_detection) %}
+      {% unless flag?(:deadlock_detection) == "basic" %}
         released_lock(Fiber.current) unless @type.unchecked?
       {% end %}
     end
@@ -159,7 +159,7 @@ module Sync
         return
       end
 
-      {% unless flag?(:without_deadlock_detection) %}
+      {% unless flag?(:deadlock_detection) == "basic" %}
         fiber = Fiber.current
         if owns_lock?(fiber)
           raise Error::Deadlock.new("Can't acquire write lock while holding the read lock", fiber, fiber, self, self)
@@ -167,7 +167,7 @@ module Sync
       {% end %}
 
       @mu.lock_slow do
-        {% unless flag?(:without_deadlock_detection) %} detect_deadlock! {% end %}
+        {% unless flag?(:deadlock_detection) == "basic" %} detect_deadlock! {% end %}
       end
 
       set_owner
